@@ -157,6 +157,9 @@ async def order_dict(session: AsyncSession, order: m.Order) -> dict[str, Any]:
     shipment = await session.scalar(select(m.Shipment).where(m.Shipment.order_id == order.id)
                                     .order_by(m.Shipment.created_at.desc(), m.Shipment.id.desc()).limit(1))
     result.update(payment_method=payment.method if payment else None,
+                  payment_channel=payment.channel if payment else None,
+                  payment_paid_at=json_value(payment.paid_at) if payment else None,
+                  payment_expires_at=json_value(payment.expires_at) if payment else None,
                   payment_url=payment.payment_url if payment else None,
                   payment_provider=payment.provider if payment else None,
                   payment_mock=bool(payment and payment.provider == "doku-mock"),
@@ -167,6 +170,14 @@ async def order_dict(session: AsyncSession, order: m.Order) -> dict[str, Any]:
                   label_url=shipment.label_url if shipment else None,
                   carrier_status=shipment.carrier_status if shipment else None,
                   shipment_checked_at=json_value(shipment.last_checked_at) if shipment else None)
+    # Read the accepted quote, including expired quotes, rather than today's
+    # catalog weights or shipping settings. Keep provider payloads private.
+    shipping_quote = await session.get(m.ShippingQuote, order.shipping_quote_id) if order.shipping_quote_id else None
+    result["shipping_details"] = {
+        "service_label": shipping_quote.service_label,
+        "weight_gram": shipping_quote.weight_gram,
+        "estimated_delivery": shipping_quote.estimated_delivery,
+    } if shipping_quote else None
     result["payment_reconciliation_required"] = bool(await session.scalar(select(m.IntegrationWebhookEvent.id).where(
         m.IntegrationWebhookEvent.order_id == order.id, m.IntegrationWebhookEvent.provider == "doku",
         m.IntegrationWebhookEvent.status == "failed",

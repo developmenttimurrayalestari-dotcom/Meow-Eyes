@@ -1499,6 +1499,33 @@ tanpa mendorong deskripsi ke bawah. Urutan mobile tetap galeri, informasi
 dan formulir produk, lalu deskripsi dan spesifikasi. Tidak ada perubahan
 database. Seluruh 22 tes detail produk yang sudah ada lulus.
 
+### Rincian pesanan admin mengikuti ringkasan checkout
+
+Modal detail pesanan admin menampilkan gambar, SKU, varian, jumlah, harga
+satuan, dan rincian biaya setiap produk. Pilihan lensa/indeks, Add On,
+tinting, catatan, ukuran resep yang diisi, serta unduhan foto resep tersedia
+per item. Lensa yang termasuk harga produk tetap ditampilkan dengan biaya
+tambahan nol. Modal tetap terbuka ketika area luar diklik atau Escape ditekan.
+
+Ringkasan memisahkan harga produk, tambahan lensa, Add On, tinting, subtotal,
+voucher beserta kode, jumlah/nilai poin, reward roulette, ongkir, dan total.
+Alamat lengkap, metode/status pembayaran, waktu pembayaran, berat ongkir,
+estimasi layanan saat checkout, resi, dan status pengiriman melengkapi rincian.
+Desktop memakai dua kolom; mobile menumpuk seluruh bagian dalam satu kolom.
+
+Harga berasal dari komponen pesanan yang tersimpan, bukan master harga terbaru.
+Jika pesanan lama tidak mempunyai rincian komponen yang lengkap, total asli
+tetap ditampilkan tanpa mengarang pembagian harga. Berat dan estimasi berasal
+dari penawaran ongkir yang dipilih, termasuk setelah penawaran kedaluwarsa;
+payload mentah penyedia tidak dikirim ke frontend. Tidak ada migrasi database.
+
+Validasi: 25 tes frontend dan 77 tes backend terkait lulus, termasuk pemisahan
+harga lensa tanpa hitung ganda, lensa paket gratis, resep privat, pesanan lama,
+snapshot penawaran ongkir, serta aksi pembayaran/pengiriman. Audit label
+memeriksa 415 kontrol tanpa masalah. Build produksi dan shell offline berhasil
+dengan peringatan dependency MediaPipe yang sudah ada. Terapkan frontend dan
+backend terbaru pada server; tidak perlu menjalankan migrasi untuk perubahan ini.
+
 ### Varian produk tanpa ukuran
 
 Form tambah/edit produk tidak lagi menampilkan **Ukuran varian** dan tidak
