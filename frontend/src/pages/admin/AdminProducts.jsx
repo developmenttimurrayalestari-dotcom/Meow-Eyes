@@ -186,6 +186,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     sale_role: product.sale_role || 'main',
     price: product.price, discount_price: product.discount_price,
     weight_gram: product.weight_gram,
+    sold_count_adjustment: product.sold_count_adjustment ?? 0,
     primary_category_id: product.primary_category_id,
     category_ids: product.category_ids || [],
     brand_id: product.brand_id,
@@ -200,7 +201,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
   } : {
     name: "", sku: "", description: "", product_type: "frame",
     sale_role: 'main',
-    price: 0, discount_price: null, weight_gram: 100,
+    price: 0, discount_price: null, weight_gram: 100, sold_count_adjustment: 0,
     primary_category_id: null, category_ids: [],
     brand_id: null, segments: ["Unisex"],
     main_image: "https://images.unsplash.com/photo-1772009288423-96090d2998c7?w=900",
@@ -211,6 +212,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
   const submit = async (e) => {
     e.preventDefault();
     if (!hasRichContent(form.description)) { toast.error("Deskripsi produk wajib diisi"); return; }
+    if (!Number.isInteger(form.sold_count_adjustment) || form.sold_count_adjustment < 0 || form.sold_count_adjustment > 2147483647) { toast.error('Pertambahan QTY Terjual harus berupa bilangan bulat antara 0 dan 2.147.483.647.'); return; }
     try {
       const categoryIds = productMasterIds(form, categories);
       const payload = { ...form, category_ids: categoryIds, primary_category_id: null,
@@ -249,6 +251,10 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
           <FormField label="Harga diskon (Rp, opsional)" hint="Isi harga jual setelah diskon, bukan persentase potongan. Kosongkan jika tidak ada diskon."><input type="number" placeholder="Harga Diskon" value={form.discount_price || ""} onChange={(e) => setForm({ ...form, discount_price: e.target.value ? Number(e.target.value) : null })} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="pf-disc" /></FormField>
           <FormField label="Berat produk (gram)" hint="Berat digunakan dalam perhitungan ongkos kirim."><input required type="number" placeholder="Berat (g)" value={form.weight_gram} onChange={(e) => setForm({ ...form, weight_gram: Number(e.target.value) })} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="pf-weight" /></FormField>
         </div>
+        <section className="rounded-2xl border p-4 space-y-2">
+          <FormField label="Pertambahan QTY Terjual" hint="Jumlah tambahan tetap untuk tampilan Terjual. Angka ini dijumlahkan dengan penjualan transaksi. Isi 0 jika tidak ada tambahan; menyimpan ulang tidak menambahkannya berulang kali."><input type="number" min="0" max="2147483647" step="1" inputMode="numeric" required value={form.sold_count_adjustment} onChange={event=>setForm({...form,sold_count_adjustment:Number(event.target.value)})} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="pf-sold-adjustment" /></FormField>
+          <p className="text-xs text-meow-gray" data-testid="pf-sold-total">Terjual dari transaksi: {Number(product?.sold_count || 0).toLocaleString('id-ID')} · Ditampilkan ke pelanggan: {(Number(product?.sold_count || 0) + Number(form.sold_count_adjustment || 0)).toLocaleString('id-ID')}</p>
+        </section>
         <ProductMasterFields categories={categories} brands={brands} form={form} onChange={setForm} />
         <label className="block text-sm font-semibold">Klasifikasi penjualan<select aria-label="Klasifikasi penjualan" value={form.sale_role} onChange={e => setForm({ ...form, sale_role: e.target.value })} className="mt-1 block w-full px-3 py-2 rounded-xl bg-meow-bg"><option value="main">Main Product</option><option value="add_on">Add On</option></select><small className="block font-normal text-meow-gray mt-1">Add On dapat dipilih sebagai pelengkap produk utama.</small></label>
         <ImagePicker

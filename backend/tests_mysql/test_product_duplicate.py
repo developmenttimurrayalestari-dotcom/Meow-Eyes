@@ -15,6 +15,7 @@ async def enrich_source(factory):
         product.discount_price = Decimal('90')
         product.flash_sale_price = Decimal('80')
         product.sold_count, product.rating_count, product.rating_avg = 12, 4, Decimal('4.50')
+        product.sold_count_adjustment = 100
         product.seo_title = 'SEO frame'
         kind_id = await s.scalar(select(m.Category.id).where(m.Category.group_type == 'product_type', m.Category.code == 'frame'))
         await s.execute(delete(m.ProductCategory).where(m.ProductCategory.product_id == 'product', m.ProductCategory.category_id == 'cat'))
@@ -43,6 +44,7 @@ def test_duplicate_copies_catalog_and_remaps_variants_specs_and_try_on():
             for field in ('description', 'spec', 'price', 'discount_price', 'brand_id', 'category_ids', 'segments', 'gallery', 'main_image', 'seo_title'):
                 assert copy[field] == original[field], field
             assert copy['sold_count'] == copy['rating_count'] == copy['rating_avg'] == 0
+            assert copy['sold_count_adjustment'] == 0
             assert copy['flash_sale_price'] is None and copy['badges'] == ['limited', 'new']
             assert len(copy['variants']) == len(original['variants']) == 2
             for before, after in zip(original['variants'], copy['variants']):

@@ -28,6 +28,7 @@ from sqlalchemy import (
     String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.dialects import mysql
 
 from .base import Base, CONTENT, ID, OPAQUE, TOKEN, UTCDateTime, utcnow
 
@@ -170,6 +171,7 @@ class Product(UpdatedMixin, Base):
         CheckConstraint("flash_sale_price IS NULL OR flash_sale_price >= 0", name="legacy_flash_nonnegative"),
         CheckConstraint("weight_gram >= 0 AND min_stock_alert >= 0", name="inventory_values"),
         CheckConstraint("rating_avg BETWEEN 0 AND 5 AND rating_count >= 0 AND sold_count >= 0", name="counters"),
+        CheckConstraint("sold_count_adjustment >= 0", name="sold_adjustment_nonnegative"),
         Index("ix_products_shop", "is_active", "product_type", "created_at", "id"),
         Index("ix_products_arrivals", "is_active", "product_type", "is_new_arrival", "created_at", "id"),
         Index("ix_products_admin_list", "deleted_at", "created_at", "id"),
@@ -198,6 +200,7 @@ class Product(UpdatedMixin, Base):
     rating_avg: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default="0", nullable=False)
     rating_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     sold_count: Mapped[int] = mapped_column(BigInteger, server_default="0", nullable=False)
+    sold_count_adjustment: Mapped[int] = mapped_column(BigInteger().with_variant(mysql.BIGINT(unsigned=True), "mysql"), server_default="0", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="1", nullable=False)
     is_new_arrival: Mapped[bool] = mapped_column(Boolean, server_default="0", nullable=False)
     # Deletion is distinct from temporarily disabling a product. Historical

@@ -1,4 +1,5 @@
 import FormField from "../../components/FormField";
+import { Navigate } from 'react-router-dom';
 import React, { useCallback, useEffect, useState } from "react";
 import { api, API_BASE } from "../../lib/api";
 import { Plus, Trash2, Edit2, FileText, BookOpen, Ticket } from "lucide-react";
@@ -675,93 +676,5 @@ export const AdminImport = () => {
   );
 };
 
-// ---------- Admin Lens Indexes ----------
-export const AdminLensIndexes = () => {
-  const [items, setItems] = useState([]);
-  const [lensTypes, setLensTypes] = useState([]);
-  const [creating, setCreating] = useState(null);
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const load = async () => {
-    try {
-      const [indexes, categories] = await Promise.all([api.get('/admin/lens/indexes'), api.get('/admin/categories')]);
-      setItems(indexes.data.items || []);
-      setLensTypes((categories.data.categories || []).filter(category => category.group_type === 'lens_type'));
-      setError('');
-    } catch (err) { setError(adminError(err, 'Data Lens Index belum dapat dimuat.')); }
-  };
-  useEffect(() => { load(); }, []);
-  const submit = async (e) => {
-    e.preventDefault();
-    setSaving(true); setError('');
-    try {
-      if (creating.id) await api.put(`/admin/lens/indexes/${creating.id}`, creating);
-      else await api.post('/admin/lens/indexes', creating);
-      toast.success('Lens Index tersimpan'); setCreating(null); await load();
-    } catch (err) { setError(adminError(err, 'Lens Index belum berhasil disimpan.')); }
-    finally { setSaving(false); }
-  };
-  return (
-    <div data-testid="admin-lens-indexes">
-      <div className="flex justify-between mb-4">
-        <h1 className="font-heading text-3xl font-black">Lens Indexes</h1>
-        <button onClick={() => { setError(''); setCreating({ name: "", index_value: "1.60", lens_type_ids: [], additional_price: 0, is_active: true, sort_order: 0 }); }} className="btn-primary text-sm"><Plus className="inline h-4 w-4 mr-1" /> Index Baru</button>
-      </div>
-      <p className="text-sm text-meow-gray mb-4">Hubungkan setiap Lens Index dengan satu atau beberapa Jenis Lensa. Pilihan pada Paket mengikuti Jenis Lensa produk dan sudah termasuk harga paket. Pada Frame, harga Lens Index ditambahkan per produk.</p>
-      {error && !creating && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}
-      <div className="bg-white rounded-3xl border border-zinc-200 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-meow-bg text-xs uppercase text-meow-gray">
-            <tr><th className="text-left px-4 py-3">Nama</th><th className="text-left px-4 py-3">Index</th><th className="text-left px-4 py-3">Jenis Lensa</th><th className="text-left px-4 py-3">Harga Lensa</th><th className="text-left px-4 py-3">Range</th><th className="text-left px-4 py-3">Status</th><th className="text-right px-4 py-3">Aksi</th></tr>
-          </thead>
-          <tbody>
-            {items.map((li) => (
-              <tr key={li.id} className="border-t border-zinc-100" data-testid={`lens-idx-${li.id}`}>
-                <td className="px-4 py-3 font-bold">{li.name}</td>
-                <td className="px-4 py-3">{li.index_value}</td>
-                <td className="px-4 py-3">{li.lens_types?.map(type => type.name).join(', ') || <span className="text-amber-700">Belum dihubungkan</span>}</td>
-                <td className="px-4 py-3">Rp {(li.additional_price || 0).toLocaleString("id-ID")}</td>
-                <td className="px-4 py-3 text-xs">{li.recommended_power_range}</td>
-                <td className="px-4 py-3">{li.is_active ? 'Aktif' : 'Nonaktif'}</td>
-                <td className="px-4 py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <button type="button" aria-label={`Edit Lens Index ${li.name}`} onClick={() => { setError(''); setCreating({ ...li, lens_type_ids: li.lens_type_ids || [] }); }}><Edit2 className="h-4 w-4" /></button>
-                    <button type="button" aria-label={`Nonaktifkan Lens Index ${li.name}`} disabled={!li.is_active} onClick={async () => { try { await api.delete(`/admin/lens/indexes/${li.id}`); await load(); } catch (err) { setError(adminError(err, 'Lens Index belum dapat dinonaktifkan.')); } }} className="text-red-500 text-xs disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {creating && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={() => { if (!saving) setCreating(null); }}>
-          <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-lg w-full max-h-[90dvh] overflow-y-auto space-y-3" aria-label="Form Lens Index">
-            <h2 className="font-bold text-lg">{creating.id ? 'Edit Lens Index' : 'Lens Index Baru'}</h2>
-            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-            <fieldset disabled={saving} className="space-y-3">
-            <FormField label="Nama Lens Index" hint="Contoh: 1.60 Ultra Thin."><input required placeholder="Nama (e.g. 1.60 Ultra Thin)" value={creating.name} onChange={(e) => setCreating({ ...creating, name: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
-            <FormField label="Nilai indeks lensa" hint="Contoh: 1.50, 1.56, atau 1.60."><input required placeholder="Index value (1.50, 1.56, 1.60...)" value={creating.index_value} onChange={(e) => setCreating({ ...creating, index_value: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
-            <FormField label="Rentang kekuatan lensa (opsional)" hint="Contoh: -4.00 s/d +4.00."><input placeholder="Range (mis. -4.00 s/d +4.00)" value={creating.recommended_power_range || ""} onChange={(e) => setCreating({ ...creating, recommended_power_range: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
-            <fieldset className="border rounded-xl p-3 space-y-2">
-              <legend className="text-sm font-bold px-1">Jenis Lensa</legend>
-              {lensTypes.filter(type => type.is_active || creating.lens_type_ids.includes(type.id)).map(type => <label key={type.id} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={creating.lens_type_ids.includes(type.id)} onChange={event => setCreating({ ...creating, lens_type_ids: event.target.checked ? [...creating.lens_type_ids, type.id] : creating.lens_type_ids.filter(id => id !== type.id) })} />
-                {type.name}{!type.is_active ? ' (nonaktif)' : ''}
-              </label>)}
-              {!lensTypes.length && <p className="text-xs text-meow-gray">Tambahkan Jenis Lensa pada halaman kategori terlebih dahulu.</p>}
-              <p className="text-xs text-meow-gray">Pilih minimal satu agar Lens Index tersedia untuk Paket yang sesuai. Tanpa Jenis Lensa, Lens Index hanya tersedia untuk Frame.</p>
-            </fieldset>
-            <label className="block text-xs font-semibold">Harga Lensa (Rp, tambahan per Frame)
-              <input type="number" min="0" step="0.01" required value={creating.additional_price} onChange={(e) => setCreating({ ...creating, additional_price: Number(e.target.value) })} className="block w-full mt-1 px-3 py-2 rounded-xl bg-meow-bg outline-none" />
-            </label>
-            <FormField label="Deskripsi Lens Index (opsional)"><input placeholder="Deskripsi" value={creating.description || ""} onChange={(e) => setCreating({ ...creating, description: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={creating.is_active} onChange={event => setCreating({ ...creating, is_active: event.target.checked })} />Aktif</label>
-            <div className="flex gap-2"><button type="button" onClick={() => setCreating(null)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">{saving ? 'Menyimpan…' : 'Simpan'}</button></div>
-            </fieldset>
-          </form>
-        </div>
-      )}
-    </div>
-  );
-};
+// Keep existing bookmarks while using one lens management page.
+export const AdminLensIndexes = () => <Navigate to="/admin/lens-products" replace />;

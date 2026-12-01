@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { api, apiError, formatIDR, imageSrc } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -6,7 +6,7 @@ import ProductCard from "../components/ProductCard";
 import HtmlContent from "../components/HtmlContent";
 import VirtualTryOn from "../components/VirtualTryOn";
 import ProductMeowsurement from "../components/ProductMeowsurement";
-import ProductOpticalOptions, { emptyOptical } from '../components/ProductOpticalOptions';
+import ProductOpticalOptions, { emptyOptical, hasOpticalPrescription } from '../components/ProductOpticalOptions';
 import { prescriptionValues } from '../components/PrescriptionForm';
 import AddonChooser from '../components/AddonChooser';
 import { ChevronRight, Heart, Truck, ShieldCheck, Sparkles, Star, BellRing, Cat } from "lucide-react";
@@ -31,10 +31,13 @@ const ProductDetailPage = () => {
   const [opticalBusy,setOpticalBusy] = useState(false);
   const [uploadedPhoto,setUploadedPhoto] = useState(null);
   const [editItem,setEditItem] = useState(null);
+  const [opticalValidationAttempted,setOpticalValidationAttempted] = useState(false);
+  const opticalPanelRef=useRef(null);
   useEffect(() => {
     const controller=new AbortController();
     setData(null);setError('');setQty(1);setSelectedImg(0);setSelectedVariant(null);
     setOptical(emptyOptical());setOpticalBusy(false);setUploadedPhoto(null);setEditItem(null);setPurchaseIntent(null);
+    setOpticalValidationAttempted(false);
     const load=async()=>{
       try {
         const {data:response}=await api.get(`/products/${slug}`,{signal:controller.signal});
@@ -60,13 +63,27 @@ const ProductDetailPage = () => {
   const price = hasFlash ? data.flash_item.flash_price : selectedVariant?.price_override ?? p.discount_price ?? p.price;
   const hasDiscount = p.discount_price && p.discount_price < p.price;
   const stock = selectedVariant ? Math.max(0, (selectedVariant.stock || 0) - (selectedVariant.reserved || 0)) : 0;
-  const opticalEligible=['frame','lens','package'].includes(p.product_type)&&(p.sale_role||'main')==='main';
+  const isPackage=p.product_type==='package';
+  const opticalEligible=isPackage||(['frame','lens'].includes(p.product_type)&&(p.sale_role||'main')==='main');
   const incompleteLens=Boolean(optical.lens_type&&!optical.lens_index_id);
+  const missingPackageLens=isPackage&&!optical.lens_index_id;
+  const missingPackagePrescription=isPackage&&!hasOpticalPrescription(optical);
+  const opticalErrors={
+    lens:opticalValidationAttempted&&(missingPackageLens||incompleteLens)?'Pilih jenis dan indeks lensa terlebih dahulu.':'',
+    prescription:opticalValidationAttempted&&missingPackagePrescription?'Resep wajib untuk produk Paket. Gunakan resep Profil, upload foto, atau isi catatan resep.':'',
+  };
+  const validateOptical=()=>{
+    if(!missingPackageLens&&!missingPackagePrescription&&!incompleteLens)return true;
+    setOpticalValidationAttempted(true);
+    toast.error(missingPackageLens&&missingPackagePrescription?'Lengkapi jenis/indeks lensa dan resep untuk produk Paket.':missingPackageLens?'Pilih jenis dan indeks lensa untuk produk Paket.':missingPackagePrescription?'Isi resep terlebih dahulu untuk produk Paket.':'Pilih indeks lensa terlebih dahulu');
+    opticalPanelRef.current?.scrollIntoView?.({behavior:'smooth',block:'center'});
+    return false;
+  };
   const addToCart = async (addons = []) => {
     if(!user){navigate('/login');return false;}
     if(adding||opticalBusy)return false;
     if(stock<=0||qty>stock){toast.error('Jumlah melebihi stok yang tersedia');return false;}
-    if(incompleteLens){toast.error('Pilih indeks lensa terlebih dahulu');return false;}
+    if(!validateOptical())return false;
     setAdding(true);
     try{
       const prescription={...optical.prescription};
@@ -89,8 +106,8 @@ const ProductDetailPage = () => {
 
   const beginPurchase = async (intent) => {
     if (!user) {navigate('/login');return;}
+    if(!validateOptical())return;
     if(editCartId){if(await addToCart()){const previous=location.state?.checkout_item_ids;const ids=Array.isArray(previous)&&previous.includes(editCartId)?[...new Set(previous.filter(id=>typeof id==='string'))]:[editCartId];navigate('/checkout',{state:{selected_item_ids:ids}});}return;}
-    if(incompleteLens){toast.error('Pilih indeks lensa terlebih dahulu');return;}
     if ((p.sale_role || 'main') === 'main') {setPurchaseIntent(intent);return;}
     if (await addToCart()) {if (intent === 'buy') navigate('/cart');}
   };
@@ -201,10 +218,10 @@ const ProductDetailPage = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={() => beginPurchase('cart')} disabled={adding || opticalBusy || incompleteLens || stock <= 0} className="btn-secondary disabled:opacity-50" data-testid="add-to-cart-btn">{editCartId?"Perbarui Pilihan":"+ Tambah ke Cart"}</button>
-            <button onClick={() => beginPurchase('buy')} disabled={adding || opticalBusy || incompleteLens || stock <= 0} className="btn-primary disabled:opacity-50" data-testid="buy-now-btn">{"Beli Sekarang"}</button>
+            <button onClick={() => beginPurchase('cart')} disabled={adding || opticalBusy || (incompleteLens&&!isPackage) || stock <= 0} className="btn-secondary disabled:opacity-50" data-testid="add-to-cart-btn">{editCartId?"Perbarui Pilihan":"+ Tambah ke Keranjang"}</button>
+            <button onClick={() => beginPurchase('buy')} disabled={adding || opticalBusy || (incompleteLens&&!isPackage) || stock <= 0} className="btn-primary disabled:opacity-50" data-testid="buy-now-btn">{"Beli Sekarang"}</button>
           </div>
-          {opticalEligible && <ProductOpticalOptions key={`${p.id}:${editCartId}`} product={p} quantity={qty} value={optical} onChange={setOptical} disabled={adding||Boolean(purchaseIntent)} onBusyChange={setOpticalBusy}/>}
+          {opticalEligible && <div ref={opticalPanelRef}><ProductOpticalOptions key={`${p.id}:${editCartId}`} product={p} quantity={qty} value={optical} onChange={setOptical} disabled={adding||Boolean(purchaseIntent)} onBusyChange={setOpticalBusy} validationErrors={opticalErrors}/></div>}
           {editItem?.lens_product&&!optical.replace_lens_product&&<p className="text-xs text-meow-gray">Lensa lama: {editItem.lens_product.name}. <button type="button" disabled={adding||opticalBusy} className="underline" onClick={()=>setOptical({...optical,lens_type:'',lens_index_id:'',replace_lens_product:true})}>Hapus lensa lama / beli frame saja</button></p>}
           <div className="flex gap-2 text-xs">
             <button onClick={toggleWishlist} className="flex items-center gap-1 text-meow-gray hover:text-meow-salmon" data-testid="add-wishlist-btn">

@@ -112,6 +112,7 @@ async def public_products(session, products) -> list[dict]:
         m.VirtualTryOnAsset.product_id.in_(ids), *published_try_on_conditions()
     ))).all())
     for product, item in zip(products, data):
+        item["sold_count"] = product.sold_count + product.sold_count_adjustment
         item["flash_sale_price"] = None
         item["flash_sale_id"] = None
         item["flash_sale_item_id"] = None

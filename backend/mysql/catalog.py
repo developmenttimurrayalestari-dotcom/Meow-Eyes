@@ -103,7 +103,7 @@ PRODUCT_FIELDS = frozenset({
     "name", "slug", "sku", "description", "spec", "product_type", "primary_category_id",
     "brand_id", "price", "discount_price", "flash_sale_price", "weight_gram", "dimension",
     "main_image", "min_stock_alert", "is_active", "seo_title", "seo_description",
-    "is_new_arrival", "new_arrival_until",
+    "is_new_arrival", "new_arrival_until", "sold_count_adjustment",
 })
 VARIANT_FIELDS = frozenset({"color", "color_hex", "size", "lens_type", "sku", "price_override", "is_active"})
 
@@ -131,7 +131,7 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
         value = getattr(product, field)
         if value is not None and value < 0:
             raise HTTPException(422, f"{field} tidak boleh negatif")
-    for field in ("weight_gram", "min_stock_alert"):
+    for field in ("weight_gram", "min_stock_alert", "sold_count_adjustment"):
         value = getattr(product, field)
         if value is not None and value < 0:
             raise HTTPException(422, f"{field} tidak boleh negatif")

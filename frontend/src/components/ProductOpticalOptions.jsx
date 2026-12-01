@@ -7,10 +7,15 @@ import { profilePrescriptionValues } from './PrescriptionForm';
 import { TintingPicker } from './CheckoutTinting';
 
 export const emptyOptical = () => ({lens_index_id:'',lens_type:'',prescription:{notes:''},file:null,tinting:null,replace_lens_product:false});
+export const hasOpticalPrescription = value => Boolean(value.file ||
+  ['od_sph','os_sph','od_cyl','os_cyl','od_axis','os_axis','od_add','os_add','pd','pd_total','pd_right','pd_left','notes','attachment_upload_id']
+    .some(key=>{const entry=value.prescription?.[key];return entry!=null && entry!=='' && (typeof entry!=='string'||Boolean(entry.trim()));}));
 const labels={clear:'Clear',uv420:'UV420',photochromic:'Photochromic','uv420-photochromic':'UV420 + Photochromic'};
 const control='w-full rounded-xl border border-meow-midnight/10 bg-white px-3 py-2.5 text-sm';
 
-export default function ProductOpticalOptions({product,quantity,value,onChange,disabled,onBusyChange}) {
+export default function ProductOpticalOptions({product,quantity,value,onChange,disabled,onBusyChange,validationErrors={}}) {
+  const isPackage=product.product_type==='package';
+  const lensErrorId=`product-lens-error-${product.id}`,prescriptionErrorId=`product-prescription-error-${product.id}`;
   const [options,setOptions]=useState(null),[error,setError]=useState(''),[type,setType]=useState('');
   const [colors,setColors]=useState(null),[loadingColors,setLoadingColors]=useState(false),[colorError,setColorError]=useState('');
   const [profileError,setProfileError]=useState(''),[profileLoading,setProfileLoading]=useState(false);
@@ -41,14 +46,14 @@ export default function ProductOpticalOptions({product,quantity,value,onChange,d
   const loadColors=async()=>{if(loadingColors)return;setLoadingColors(true);setColorError('');try{const{data}=await api.get('/tinting');setColors(data.items||[]);}catch(err){setColorError(apiError(err,'Warna tinting belum dapat dimuat.'));}finally{setLoadingColors(false);}};
   return <div className="space-y-4" data-testid="product-optical-options">
     <section className="rounded-3xl border bg-meow-amber/10 p-4 space-y-4">
-      <div><h2 className="font-bold text-lg">Lensa & Resep per Item (Opsional)</h2><p className="mt-1 text-xs text-meow-gray">Pilih jenis lensa dahulu, kemudian indeksnya. Frame boleh dibeli tanpa lensa. Satu konfigurasi berlaku untuk seluruh jumlah produk pada baris ini.</p></div>
+      <div><h2 className="font-bold text-lg">Lensa & Resep per Item ({isPackage?'Wajib':'Opsional'})</h2><p className="mt-1 text-xs text-meow-gray">{isPackage?'Untuk produk Paket, pilih jenis dan indeks lensa, lalu isi resep sebelum melanjutkan pembelian.':'Pilih jenis lensa dahulu, kemudian indeksnya. Frame boleh dibeli tanpa lensa.'} Satu konfigurasi berlaku untuk seluruh jumlah produk pada baris ini.</p></div>
       {['frame','package'].includes(product.product_type) && <>
-        <FormField label="Jenis lensa (opsional)"><select value={activeType} disabled={disabled||profileLoading||!options} className={control} data-testid="product-lens-type"
+        <FormField label={isPackage?'Jenis lensa':'Jenis lensa (opsional)'}><select value={activeType} required={isPackage} aria-invalid={validationErrors.lens?true:undefined} aria-describedby={validationErrors.lens?lensErrorId:undefined} disabled={disabled||profileLoading||!options} className={control} data-testid="product-lens-type"
           onChange={event=>{setType(event.target.value);onChange({...value,lens_type:event.target.value,lens_index_id:'',replace_lens_product:true});}}>
-          <option value="">{!options?'Memuat jenis lensa…':value.lens_index_id&&!inferred?'Pilihan lensa lama — pilih jenis untuk mengganti':product.product_type==='frame'?'Tanpa lensa / beli frame saja':'Tanpa pilihan tambahan'}</option>
+          <option value="">{!options?'Memuat jenis lensa…':value.lens_index_id&&!inferred?'Pilihan lensa lama — pilih jenis untuk mengganti':isPackage?'Pilih jenis lensa':'Tanpa lensa / beli frame saja'}</option>
           {groups.map(group=><option key={group.key} value={group.key}>{group.name}</option>)}
         </select></FormField>
-        {activeGroup && <FormField label="Indeks lensa"><select value={value.lens_index_id} disabled={disabled||profileLoading} className={control} data-testid="product-lens-index"
+        {activeGroup && <FormField label="Indeks lensa"><select value={value.lens_index_id} required={isPackage} aria-invalid={validationErrors.lens?true:undefined} aria-describedby={validationErrors.lens?lensErrorId:undefined} disabled={disabled||profileLoading} className={control} data-testid="product-lens-index"
           onChange={event=>{setType(activeType);onChange({...value,lens_type:activeType,lens_index_id:event.target.value,replace_lens_product:true});}}>
           <option value="">Pilih indeks lensa</option>
           {activeGroup.items.map(index=><option key={index.id} value={index.id}>{`Indeks ${index.index_value} — ${product.product_type==='package'?'Termasuk paket':formatIDR(index.additional_price)} · ${index.name}`}</option>)}
@@ -57,10 +62,15 @@ export default function ProductOpticalOptions({product,quantity,value,onChange,d
         {selected&&<p className="text-xs font-semibold">Lensa dipilih: {selected.name} · {product.product_type==='package'?'Termasuk harga paket':`+${formatIDR(selected.additional_price)} / produk`}</p>}
         {value.lens_index_id&&options&&!selected&&<p className="text-xs text-amber-700">Pilihan sebelumnya: {value.lens_index_name || 'lensa lama'}. Pilih jenis dan indeks baru untuk menggantinya, atau hapus pilihan lensa.</p>}
         {product.product_type==='frame'&&value.lens_index_id&&<button type="button" disabled={disabled||profileLoading} className="underline text-xs" onClick={()=>{setType('');onChange({...value,lens_type:'',lens_index_id:'',replace_lens_product:true});}}>Tanpa lensa / beli frame saja</button>}
-        {options&&!groups.length&&<p className="text-xs text-meow-gray">Pilihan kombinasi lensa belum tersedia untuk produk ini. Anda tetap dapat melanjutkan tanpa pilihan tambahan.</p>}
+        {options&&!groups.length&&<p className="text-xs text-meow-gray">{isPackage?'Pilihan lensa paket belum tersedia. Hubungi toko agar pilihan lensa diaktifkan sebelum membeli paket.':'Pilihan kombinasi lensa belum tersedia untuk produk ini. Anda tetap dapat melanjutkan tanpa pilihan tambahan.'}</p>}
         {product.product_type==='package'&&<p className="text-xs text-meow-gray">Pilihan lensa mengikuti Jenis Lensa paket. Harga lensa sudah termasuk paket; tinting tetap dihitung terpisah.</p>}
         {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}
+        {validationErrors.lens&&<p id={lensErrorId} role="alert" className="text-xs text-red-600">{validationErrors.lens}</p>}
       </>}
+      <fieldset className="min-w-0 space-y-3" tabIndex={-1} aria-invalid={validationErrors.prescription?true:undefined} aria-describedby={validationErrors.prescription?prescriptionErrorId:undefined}>
+      <legend className="mb-2 text-sm font-bold">Resep {isPackage?'(wajib untuk Paket)':'(opsional)'}</legend>
+      {isPackage&&<p className="text-xs text-meow-gray">Cukup isi salah satu: gunakan resep dari Profil, upload foto resep, atau tuliskan ukuran resep pada catatan.</p>}
+      {validationErrors.prescription&&<p id={prescriptionErrorId} role="alert" className="text-xs text-red-600">{validationErrors.prescription}</p>}
       <button type="button" disabled={disabled||profileLoading} onClick={useProfile} className="btn-secondary text-xs">{profileLoading?'Memuat resep…':'Gunakan resep dari Profil'}</button>
       {profileError&&<p role="alert" className="text-xs text-red-600">{profileError}</p>}
       <FormField label="Catatan resep (opsional)"><textarea rows={3} maxLength={10000} value={value.prescription?.notes || ''} disabled={disabled||profileLoading} className={control} onChange={event=>onChange({...value,prescription:{...value.prescription,notes:event.target.value}})}/></FormField>
@@ -69,7 +79,8 @@ export default function ProductOpticalOptions({product,quantity,value,onChange,d
         <button type="button" disabled={disabled||profileLoading} className="block underline text-xs" onClick={()=>onChange({...value,prescription:{notes:value.prescription.notes,attachment_upload_id:value.prescription.attachment_upload_id}})}>Gunakan catatan/foto saja (hapus ukuran)</button>
       </div>}
       <PrescriptionPhotoInput file={value.file} disabled={disabled||profileLoading} onChange={file=>onChange({...value,file,prescription:{...value.prescription,attachment_upload_id:null}})}/>
-      <p className="text-xs text-meow-gray">Pilihan, catatan, dan foto disimpan bersama produk saat Tambah ke Cart / Beli Sekarang.</p>
+      </fieldset>
+      <p className="text-xs text-meow-gray">Pilihan, catatan, dan foto disimpan bersama produk saat Tambah ke Keranjang / Beli Sekarang.</p>
     </section>
     <section className="rounded-3xl border bg-white p-4 space-y-3"><h2 className="font-bold text-lg">Tinting Lensa (Opsional)</h2>
       <p className="text-xs text-meow-gray">Warna merupakan ilustrasi. Biaya tinting per produk dihitung terpisah dari harga lensa.</p>

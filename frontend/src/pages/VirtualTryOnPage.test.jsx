@@ -5,6 +5,8 @@ import VirtualTryOnPage from './VirtualTryOnPage';
 import { api } from '../lib/api';
 jest.mock('../lib/api', () => ({ api: { get: jest.fn(), post: jest.fn() }, apiError: () => 'Error', formatIDR: value => `Rp ${value}`, imageSrc: value => value }));
 const mockRefreshCartCount = jest.fn();
+const mockNavigate=jest.fn();
+jest.mock('react-router-dom',()=>({...jest.requireActual('react-router-dom'),useNavigate:()=>mockNavigate}));
 jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { user_id: 'customer' }, refreshCartCount: mockRefreshCartCount }) }));
 jest.mock('../components/VirtualTryOn', () => ({ TryOnStudio: ({ name, stageOverlay, stageFooter }) => <section data-testid="studio"><input aria-label="Camera state" defaultValue="camera-running" /><p>{name}</p>{stageOverlay}{stageFooter}</section> }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn() } }));
@@ -51,4 +53,13 @@ test('mobile fullscreen is released on desktop resize and when leaving the page'
   await act(async () => root.unmount()); root = null;
   expect(document.documentElement.classList.contains('vto-mobile-active')).toBe(false);
   expect(viewport.removeEventListener).toHaveBeenCalledWith('change', change);
+});
+
+test('buying a package opens product details to complete the required lens and prescription',async()=>{
+  api.get.mockResolvedValue({data:{products:[{...products[0],slug:'paket-a',product_type:'package'}],next_offset:null}});
+  await act(async()=>root.render(<MemoryRouter><VirtualTryOnPage/></MemoryRouter>));
+  await act(async()=>jest.advanceTimersByTime(250));
+  await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='Beli').click());
+  expect(mockNavigate).toHaveBeenCalledWith('/products/paket-a');
+  expect(api.post).not.toHaveBeenCalled();
 });

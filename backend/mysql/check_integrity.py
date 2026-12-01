@@ -19,7 +19,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .config import ConfigurationError, MySQLSettings
-from .database import Database, check_server_compatibility
+from .database import Database, EXPECTED_SCHEMA_REVISION, check_server_compatibility
 
 
 def load_revision():
@@ -136,6 +136,14 @@ def load_point_expiry_revision():
     return revision
 
 
+def load_sold_adjustment_revision():
+    path = Path(__file__).resolve().parents[1] / 'migrations/versions/20261130_0018_product_sold_adjustment.py'
+    spec = importlib.util.spec_from_file_location('_meow_sold_adjustment', path)
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    return revision
+
+
 async def audit(*, preflight_only: bool = False) -> dict:
     database = Database(MySQLSettings.from_env())
     try:
@@ -154,6 +162,11 @@ async def audit(*, preflight_only: bool = False) -> dict:
             installed = []
             if await connection.run_sync(lambda conn: inspect(conn).has_table('alembic_version')):
                 installed = (await connection.execute(text('SELECT version_num FROM alembic_version'))).scalars().all()
+            actual_installed = installed
+            if installed == ['20261130_0018']:
+                revisions.append(load_sold_adjustment_revision())
+                # 0018 adds an unsigned counter; all existing 0017 guards remain unchanged.
+                installed = ['20261127_0017']
             if installed in (['20261111_0006'], ['20261112_0007'], ['20261112_0008'], ['20261112_0009'], ['20261112_0010'], ['20261112_0011'], ['20261112_0012'], ['20261117_0013'], ['20261117_0014'], ['20261120_0015'], ['20261123_0016'], ['20261127_0017']):
                 # 0006 replaces the historical category predicates/guards only.
                 revisions[0].RULES = {key: value for key,value in revisions[0].RULES.items() if key != 'categories'}
@@ -192,7 +205,7 @@ async def audit(*, preflight_only: bool = False) -> dict:
             if installed == ['20261127_0017']:
                 revisions.append(load_tinting_revision())
             issues = []
-            if not preflight_only and installed != ['20261127_0017']: issues.append('schema_revision_mismatch')
+            if not preflight_only and actual_installed != [EXPECTED_SCHEMA_REVISION]: issues.append('schema_revision_mismatch')
             for revision in revisions:
                 table_issues = await connection.run_sync(revision.table_issues)
                 # Before 0003, all its new tables may legitimately be absent.

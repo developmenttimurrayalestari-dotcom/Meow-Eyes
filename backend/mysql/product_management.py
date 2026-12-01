@@ -43,7 +43,7 @@ def _duplicate_sku(sku):
 async def duplicate_product(session, source, admin_id):
     """Copy catalog configuration in one transaction, with independent identities."""
     from .catalog import PRODUCT_FIELDS, VARIANT_FIELDS
-    copied = PRODUCT_FIELDS - {'name', 'slug', 'sku', 'is_active', 'flash_sale_price'}
+    copied = PRODUCT_FIELDS - {'name', 'slug', 'sku', 'is_active', 'flash_sale_price', 'sold_count_adjustment'}
     product = m.Product(id=m.new_id(), **{field: deepcopy(getattr(source, field)) for field in copied},
         name=source.name[:245] + ' (Salinan)', sku=_duplicate_sku(source.sku),
         slug=source.slug[:160] + '-salinan-' + m.new_id()[:16], is_active=False, flash_sale_price=None)

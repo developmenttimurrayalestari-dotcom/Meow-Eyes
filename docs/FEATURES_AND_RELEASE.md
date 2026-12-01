@@ -1314,7 +1314,7 @@ warna gradasi serta tidak adanya pratinjau yang melampaui kartu.
 
 Pembaruan ini menggantikan posisi input lensa/resep/tinting pada checkout yang
 dijelaskan dalam rilis sebelumnya. Form **Lensa & Resep per Item (Opsional)**
-dan **Tinting Lensa** sekarang berada tepat di bawah tombol Tambah ke Cart /
+dan **Tinting Lensa** sekarang berada tepat di bawah tombol Tambah ke Keranjang /
 Beli Sekarang pada halaman detail produk. Pilih **jenis lensa → indeks lensa**,
 lalu catatan/foto resep atau resep Profil, serta warna tinting bila diperlukan.
 Frame tetap dapat dibeli tanpa lensa, resep, atau tinting. Satu pilihan berlaku
@@ -1345,8 +1345,8 @@ indeks yang sama tidak dibuat dua kali; gunakan Edit untuk mengubah harga atau
 mengaktifkan kembali entri. Nonaktifkan mempertahankan ID/riwayat. Perubahan
 versi pada editor baru menolak penyimpanan dari form lama. Empat master jenis
 awal yang belum ada dibuat saat admin menyimpan kombinasinya; GET tidak membuat
-data. Halaman Lens Indexes lama tetap tersedia untuk kompatibilitas dan berbagi
-data dengan halaman ini.
+data. Pengelolaan Lens Indexes sudah digabung ke **Produk Lensa & Harga**;
+URL `/admin/lens-indexes` mengarah ke `/admin/lens-products`.
 
 Pemilihan pada detail produk masih berupa draft. Foto diunggah privat saat
 penambahan produk; kemudian **satu POST /api/cart** menyimpan lensa, resep,
@@ -1375,3 +1375,123 @@ mengimpor ulang transaksi. Setelah deploy/restart, buka Produk Lensa & Harga
 untuk mengklasifikasikan data lama dan mengisi harga kombinasi yang akan dijual.
 
 Validasi alur baru: 352 tes frontend lulus; 597 tes backend lulus dengan dua tes symlink lama dikecualikan karena izin Windows. Setelah penyesuaian akhir, tes terarah checkout/detail produk, kombinasi harga, tinting, integrasi pembayaran/pengiriman, dan COD juga lulus. Audit 413 kontrol form tidak menemukan label yang hilang. Build produksi berhasil dengan peringatan dependency MediaPipe yang sudah ada. Tidak ada perubahan database aktif atau proses backend/PM2 yang dijalankan otomatis.
+
+### Popup pemilihan tinting pada detail produk
+
+Tombol **Pilih warna tinting / Ganti warna tinting** membuka popup berisi
+pencarian, filter jenis/kelompok warna, dan kartu warna beserta harga tambahannya.
+Popup menyesuaikan ukuran layar dan dapat digulir, ditutup dengan tombol X atau
+Escape, serta menutup otomatis setelah warna dipilih. Ringkasan pilihan tetap
+terlihat di detail produk; pilihan baru masuk ke keranjang ketika pelanggan
+menekan Tambah ke Keranjang atau Beli Sekarang. Pratinjau warna menggunakan rasio 1:1
+dan sudut bulat penuh agar selalu berbentuk lingkaran, termasuk di layar kecil.
+
+Validasi pembaruan popup: 21 tes terkait tinting, detail produk, dan admin lulus;
+audit 413 kontrol form tidak menemukan label yang hilang. Build produksi berhasil
+dengan peringatan dependency MediaPipe yang sudah ada. Pemeriksaan browser
+menggunakan data contoh pada lebar 320, 390, dan 1200 px memastikan 61 pratinjau
+warna berbentuk lingkaran, isi popup dapat digulir, dan tidak meluber horizontal.
+
+### Lensa dan resep wajib untuk produk Paket
+
+Pada detail produk bertipe `package`, tombol **Tambah ke Keranjang** dan
+**Beli Sekarang** memeriksa pilihan jenis/indeks lensa serta resep sebelum
+membuka pilihan Add On atau mengunggah foto. Form Paket diberi keterangan
+**Wajib** dan pesan pada bagian yang belum lengkap. Resep dapat diisi melalui
+foto, resep dari Profil, atau catatan berisi ukuran resep; catatan kosong atau
+hanya spasi tidak memenuhi syarat. Ukuran resep bernilai 0 tetap diterima.
+Pemilihan tinting tetap opsional dan harga lensa paket tetap sudah termasuk.
+
+API `POST /api/cart` dan `PATCH /api/cart/{id}/configuration` juga menolak
+konfigurasi Paket yang belum lengkap dengan HTTP 422. Penolakan tidak mengubah
+item tersimpan. Tombol Beli untuk Paket pada Virtual Try-On membuka detail
+produk agar pelanggan dapat melengkapi lensa dan resep. Produk Frame tetap
+dapat dibeli tanpa lensa dan tanpa resep.
+
+Pembaruan membutuhkan backend dan build frontend terbaru, tanpa migrasi
+database tambahan.
+
+Validasi: 28 tes frontend dan 62 tes backend terkait pembelian, lensa, resep,
+tinting, serta Virtual Try-On lulus. Audit 413 kontrol form tidak menemukan
+label yang hilang.
+
+### Pertambahan QTY Terjual pada produk
+
+Form **Produk Baru** dan **Edit Produk** memiliki input **Pertambahan QTY
+Terjual**, default 0, berupa bilangan bulat tidak negatif. Pratinjau form
+menampilkan jumlah dari transaksi dan total yang akan dilihat pelanggan.
+Angka tersimpan sebagai nilai tambahan tetap, bukan penambahan setiap kali
+form disimpan. Contoh: transaksi 12 + tambahan 100 menampilkan **Terjual 112**.
+Admin dapat mengganti tambahan menjadi 35 (total 47), atau 0 (total 12).
+
+Data disimpan pada `products.sold_count_adjustment`. Konfirmasi pembayaran
+tetap menambah penghitung transaksi asli satu kali dan tidak mengubah nilai
+tambahan admin. Katalog, detail produk, produk terkait, Flash Sale, dan beranda
+menggunakan jumlah gabungan; urutan bestseller pelanggan mengikuti total ini.
+Duplikasi produk memulai ulang kedua penghitung penjualan dari 0.
+
+**Penerapan:** update kode, lalu dari direktori `backend` jalankan
+`.venv_backend/bin/python -m alembic upgrade head` pada server Linux
+(Windows: `.venv_backend\Scripts\python.exe -m alembic upgrade head`).
+Head baru adalah `20261130_0018`; produk lama mendapatkan tambahan 0.
+Setelah migrasi, restart backend dan deploy build frontend terbaru.
+Alternatif SQL incremental: `backend/sql/018_product_sold_adjustment.sql`
+untuk database yang sudah berada pada `20261127_0017`.
+
+Validasi: 35 tes frontend dan 123 tes backend lulus. Satu tes upload lama
+terhalang izin pembuatan symlink Windows (WinError 1314). Audit 414 kontrol
+form tidak menemukan label yang hilang. Build produksi berhasil dengan
+peringatan dependency MediaPipe yang sudah ada. SQL migrasi diperiksa secara
+offline; database aktif belum dimigrasikan otomatis.
+
+### Pengaturan teks footer dan copyright
+
+Menu **Konten CMS → Footer & Copyright** (`/admin/footer`) mengatur nama toko
+di footer, deskripsi, judul kolom Bantuan/Eksplorasi, label FAQ/Kontak, dan
+copyright. Form menampilkan label, petunjuk pengisian, serta pratinjau sebelum
+disimpan. Gunakan `{year}` pada copyright untuk menampilkan tahun otomatis.
+Deskripsi dan copyright dapat dikosongkan untuk menyembunyikannya. Teks biasa
+dan baris baru didukung; teks ditampilkan tanpa dieksekusi sebagai HTML.
+
+Tautan Eksplorasi tetap diatur melalui **Manage Menu**, dan tautan halaman
+Bantuan mengikuti halaman CMS yang dipublikasikan. Pengaturan footer berlaku
+pada seluruh halaman pelanggan yang memakai layout utama. Nilai bawaan tetap
+digunakan selama belum ada pengaturan tersimpan atau layanan belum bisa dimuat.
+Halaman yang sudah terbuka memuat ulang pengaturan ketika tab kembali aktif.
+
+Data tersimpan pada tabel `settings` dengan key `storefront.footer`, tanpa
+migrasi tambahan untuk fitur footer. `GET /api/footer` hanya mengeluarkan teks
+footer beserta versinya. `GET /api/admin/footer` membutuhkan `setting.view`;
+`PUT /api/admin/footer` membutuhkan `setting.update`. Penulisan memakai versi
+pengaturan agar perubahan admin lain tidak tertimpa; konflik mempertahankan
+draft di form dan meminta admin memuat ulang. Deploy backend dan build frontend
+terbaru untuk menampilkan menu serta hasil pengaturannya.
+
+Validasi footer: 14 tes frontend dan 13 tes backend terkait lulus; satu tes
+upload lama yang memerlukan izin symlink Windows dikecualikan. Audit 421
+kontrol form tidak menemukan label yang hilang. Build produksi berhasil dengan
+peringatan dependency MediaPipe yang sudah ada.
+
+### Penggabungan Lens Indexes ke Produk Lensa & Harga
+
+Sidebar admin hanya menampilkan **Produk Lensa & Harga** pada
+`/admin/lens-products`. URL Lens Indexes lama (`/admin/lens-indexes`) otomatis
+mengarah ke halaman gabungan; editor lama tidak dimuat lagi.
+
+Halaman ini mengelola jenis lensa, nilai indeks, harga per sepasang lensa,
+rentang kekuatan, deskripsi, urutan, dan status aktif dalam satu form.
+Data lama tetap terdaftar dengan ID yang sama dan tidak diduplikasi. Rentang,
+deskripsi, serta atribut ketebalan lama dipertahankan saat perubahan harga
+tidak menyertakan perubahan atribut tersebut. Pengelolaan memakai API
+`/api/admin/lens-products` beserta pengaman versi yang sudah ada.
+
+Entri lama tanpa jenis atau dengan beberapa jenis tetap terlihat. Admin
+memilih satu jenis secara eksplisit ketika menyimpannya sebagai kombinasi
+jenis/indeks/harga; tidak ada pengubahan klasifikasi massal otomatis. API
+Lens Index lama dipertahankan untuk kompatibilitas integrasi yang sudah ada.
+Tidak diperlukan migrasi database tambahan untuk penggabungan menu ini.
+
+Validasi: 27 tes frontend dan 13 tes backend terkait lensa, navigasi admin,
+dan pemilihan lensa produk lulus. Audit 416 kontrol form tidak menemukan label
+yang hilang. Build produksi berhasil dengan peringatan dependency MediaPipe
+yang sudah ada.

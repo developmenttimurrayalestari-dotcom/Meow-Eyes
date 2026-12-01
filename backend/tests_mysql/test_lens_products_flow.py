@@ -74,6 +74,40 @@ def test_product_creation_saves_lens_rx_and_tinting_together_and_bad_color_rolls
     asyncio.run(run())
 
 
+def test_unified_lens_editor_preserves_legacy_details_and_saves_range_description_and_thickness():
+    async def run():
+        async with isolated_database():
+            d=await seed_commerce_fixture(bundle=False)
+            async with client_for(User(user_id=d['admin'],name='Admin',role='super_admin')) as client:
+                async with session_scope() as s:
+                    row=await s.get(m.LensIndex,d['index'])
+                    row.recommended_power_range='-4.00 s/d +4.00'
+                    row.description='Deskripsi lama'
+                    row.thickness_level='thin'
+                listing=(await client.get('/api/admin/lens-products')).json()
+                row=next(item for item in listing['items'] if item['id']==d['index'])
+                assert row['description']=='Deskripsi lama' and row['recommended_power_range']=='-4.00 s/d +4.00'
+                endpoint='/api/admin/lens-products/'+d['index']
+                body={'version':0,'lens_type':'clear','index_value':'1.56','additional_price':90000}
+                updated=await client.put(endpoint,json=body)
+                assert updated.status_code==200,updated.text
+                row=next(item for item in updated.json()['items'] if item['id']==d['index'])
+                assert row['recommended_power_range']=='-4.00 s/d +4.00' and row['description']=='Deskripsi lama' and row['thickness_level']=='thin'
+                body.update(version=1,recommended_power_range='-6.00 s/d +6.00',description='Deskripsi baru',thickness_level='medium')
+                updated=await client.put(endpoint,json=body)
+                assert updated.status_code==200,updated.text
+                row=next(item for item in updated.json()['items'] if item['id']==d['index'])
+                assert row['recommended_power_range']=='-6.00 s/d +6.00' and row['description']=='Deskripsi baru' and row['thickness_level']=='medium'
+                assert row['id']==d['index'] and row['additional_price']==90000
+                for change in ({'recommended_power_range':'x'*256},{'description':'x'*10001},{'thickness_level':''}):
+                    assert (await client.put(endpoint,json={**body,'version':2,**change})).status_code==422
+                cleared=await client.put(endpoint,json={**body,'version':2,'description':'','recommended_power_range':''})
+                assert cleared.status_code==200,cleared.text
+                row=next(item for item in cleared.json()['items'] if item['id']==d['index'])
+                assert row['description']==row['recommended_power_range']==''
+    asyncio.run(run())
+
+
 def test_edit_same_cart_row_preserves_addons_and_blocks_other_customers():
     async def run():
         async with isolated_database():
@@ -110,10 +144,50 @@ def test_package_filters_types_and_does_not_charge_combination_price():
             async with client_for(d['user']) as client:
                 options=(await client.get('/api/products/'+d['frame']+'/optical-options')).json()['items']
                 assert [option['id'] for option in options]==[clear['id']]
-                body={'quantity':2,'lens_index_id':uv['id']}
+                body={'quantity':2,'lens_index_id':uv['id'],'prescription':{'notes':'Resep paket'}}
                 assert (await client.patch('/api/cart/'+d['cart']+'/configuration',json=body)).status_code==422
                 saved=await client.patch('/api/cart/'+d['cart']+'/configuration',json={**body,'lens_index_id':clear['id']})
                 assert saved.json()['cart_item']['lens_price']==0
+    asyncio.run(run())
+
+
+def test_package_purchase_requires_lens_and_nonempty_prescription_and_edit_cannot_clear_them():
+    async def run():
+        async with isolated_database():
+            d=await seed_commerce_fixture(bundle=False,stock=10)
+            async with client_for(User(user_id=d['admin'],name='Admin',role='super_admin')) as client:
+                offer=await make_offer(client)
+            async with session_scope() as s:
+                (await s.get(m.Product,d['frame'])).product_type='package'
+                s.add(m.ProductCategory(product_id=d['frame'],category_id=offer['lens_type_ids'][0]))
+            async with client_for(d['user']) as client:
+                body={'product_id':d['frame'],'variant_id':d['vf'],'quantity':1,'lens_index_id':offer['id']}
+                invalid_bodies=[{**body,'lens_index_id':None},
+                    {**body,'lens_index_id':None,'prescription':{'notes':'SPH kanan -1, kiri -1'}},
+                    *[{**body,'prescription':rx} for rx in (None,{}, {'notes':' \n '},
+                        {'notes':False}, {'od_sph':'','pd_total':None,'attachment_upload_id':None},
+                        {'od_sph':'  '}, {'id':'not-a-prescription'})]]
+                for invalid in invalid_bodies:
+                    response=await client.post('/api/cart',json=invalid)
+                    assert response.status_code==422,response.text
+                async with read_session() as s:
+                    assert await s.scalar(select(func.count()).select_from(m.CartItem))==1
+                    assert await s.scalar(select(func.count()).select_from(m.Prescription))==0
+                for rx in ({'notes':'SPH kanan -1, kiri -1'}, {'od_sph':0,'os_sph':0}):
+                    saved=await client.post('/api/cart',json={**body,'prescription':rx})
+                    assert saved.status_code==200,saved.text
+                    cart_id=saved.json()['id']
+                    row=next(item for item in (await client.get('/api/cart')).json()['items'] if item['id']==cart_id)
+                    assert row['lens_price']==0 and row['prescription'] is not None
+                    update={'quantity':2,'lens_index_id':offer['id'],'prescription':rx}
+                    for invalid in ({**update,'prescription':{'notes':'   '}}, {**update,'lens_index_id':None}):
+                        denied=await client.patch('/api/cart/'+cart_id+'/configuration',json=invalid)
+                        assert denied.status_code==422,denied.text
+                        unchanged=next(item for item in (await client.get('/api/cart')).json()['items'] if item['id']==cart_id)
+                        assert unchanged['quantity']==1 and unchanged['prescription']==row['prescription']
+                        assert unchanged['lens_index']['id']==offer['id']
+                    valid=await client.patch('/api/cart/'+cart_id+'/configuration',json=update)
+                    assert valid.status_code==200,valid.text
     asyncio.run(run())
 
 

@@ -18,7 +18,7 @@ from mysql.commerce import (
 )
 from mysql.features import PAID_ORDER_STATUSES, safe_web_url
 from integrations.locations import selected_location
-from mysql.lenses import indexes_payload
+from mysql.lenses import indexes_payload, validate_package_configuration
 
 
 router = APIRouter(tags=["shopping"])
@@ -79,6 +79,7 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
         product = await s.scalar(select(m.Product).where(m.Product.id == req.product_id, m.Product.is_active.is_(True)))
         if product is None:
             raise HTTPException(404, "Produk tidak ditemukan")
+        validate_package_configuration(product, req.lens_index_id, req.prescription)
         variant = await resolve_variant(s, product, req.variant_id)
         addons = []
         if req.addons and product.sale_role != 'main':

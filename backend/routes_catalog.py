@@ -122,7 +122,7 @@ async def list_products(
         if max_price is not None:
             conditions.append(public_price <= max_price)
         sort_columns = {
-            "newest": m.Product.created_at.desc(), "bestseller": m.Product.sold_count.desc(),
+            "newest": m.Product.created_at.desc(), "bestseller": (m.Product.sold_count + m.Product.sold_count_adjustment).desc(),
             "price_asc": public_price.asc(), "price_desc": public_price.desc(),
             "rating": m.Product.rating_avg.desc(), "discount": m.Product.discount_price.asc(),
         }
@@ -205,7 +205,7 @@ async def homepage():
     from mysql.home_categories import cards as home_cards
     async with read_session() as s:
         base = select(m.Product).where(m.Product.is_active.is_(True))
-        best = (await s.scalars(base.order_by(m.Product.sold_count.desc(), m.Product.id).limit(8))).all()
+        best = (await s.scalars(base.order_by((m.Product.sold_count + m.Product.sold_count_adjustment).desc(), m.Product.id).limit(8))).all()
         newest = (await s.scalars(base.order_by(m.Product.created_at.desc(), m.Product.id).limit(8))).all()
         discounted = (await s.scalars(base.where(m.Product.discount_price.is_not(None))
             .order_by(m.Product.id).limit(8))).all()

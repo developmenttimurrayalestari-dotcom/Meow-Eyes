@@ -165,6 +165,8 @@ def test_payment_confirmation_only_sells_and_ships_once():
     async def run():
         async with isolated_database():
             d = await seed_commerce_fixture()
+            async with session_scope() as s:
+                (await s.get(m.Product, d['frame'])).sold_count_adjustment = 100
             order = (await create_checkout(d["alice"], d["req"]))["order"]
             with pytest.raises(HTTPException) as exc:
                 await confirm_mock_payment(order["order_number"], d["bob"])
@@ -173,6 +175,10 @@ def test_payment_confirmation_only_sells_and_ships_once():
             second = await confirm_mock_payment(order["order_number"], d["alice"])
             assert first["tracking_number"] == second["tracking_number"]
             async with read_session() as s:
+                product = await s.get(m.Product, d['frame'])
+                assert product.sold_count == 2 and product.sold_count_adjustment == 100
+                from mysql.features import public_products
+                assert (await public_products(s, [product]))[0]['sold_count'] == 102
                 for variant_id in (d["vf"], d["vl"]):
                     variant = await s.get(m.ProductVariant, variant_id)
                     assert (variant.stock, variant.reserved) == (3, 0)

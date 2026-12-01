@@ -11,6 +11,7 @@ const colors=[{id:'black',code:'04S',name:'Black',kind:'solid',group:'fashion',h
 const first={id:'a',quantity:2,product:{name:'Frame A',product_type:'frame'}};
 const second={id:'b',quantity:1,product:{name:'Paket B',product_type:'package'}};
 const click=node=>act(async()=>node.click());
+const dialog=()=>document.querySelector('[role=dialog]');
 const type=(node,value)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event('input',{bubbles:true}));});
 beforeEach(()=>{jest.clearAllMocks();api.get.mockResolvedValue({data:{items:colors}});host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
@@ -20,12 +21,16 @@ test('loads color cards on demand and saves one choice per line, including a qua
   function Demo(){const[items,setItems]=useState([first,second]);return <CheckoutTinting items={items} onDirtyChange={changed} onSaved={item=>{saved(item);setItems(previous=>previous.map(row=>row.id===item.id?item:row));}}/>;}
   await act(async()=>root.render(<Demo/>));
   expect(api.get).not.toHaveBeenCalled();
+  expect(dialog()).toBeNull();
   expect(host.querySelector('[data-testid=tinting-a]').textContent).toContain('seluruh 2 produk');
   await click(host.querySelector('[data-testid=choose-tinting-a]'));
   expect(api.get).toHaveBeenCalledWith('/tinting');
-  expect(host.querySelectorAll('input[type=radio]')).toHaveLength(3);
+  expect(dialog().textContent).toContain('Frame A');
+  expect(host.contains(dialog())).toBe(false);
+  expect(dialog().querySelectorAll('input[type=radio]')).toHaveLength(3);
   api.patch.mockResolvedValue({data:{cart_item:{...first,tinting:colors[0],tinting_price:60000}}});
-  await click(host.querySelector('input[type=radio]'));
+  await click(dialog().querySelector('input[type=radio]'));
+  expect(dialog()).toBeNull();
   expect(api.patch).toHaveBeenCalledWith('/cart/a/tinting',{tinting_id:'black'});
   expect(changed).toHaveBeenCalledWith('tinting:a',true);
   expect(changed).toHaveBeenLastCalledWith('tinting:a',false);
@@ -34,7 +39,7 @@ test('loads color cards on demand and saves one choice per line, including a qua
   await click(host.querySelector('[data-testid=choose-tinting-b]'));
   expect(api.get).toHaveBeenCalledTimes(1);
   api.patch.mockResolvedValue({data:{cart_item:{...second,tinting:colors[2],tinting_price:120000}}});
-  await click(host.querySelectorAll('[data-testid=tinting-b] input[type=radio]')[2]);
+  await click(dialog().querySelectorAll('input[type=radio]')[2]);
   expect(api.patch).toHaveBeenLastCalledWith('/cart/b/tinting',{tinting_id:'therapy'});
   expect(saved).toHaveBeenCalledTimes(2);
 });
@@ -42,10 +47,14 @@ test('loads color cards on demand and saves one choice per line, including a qua
 test('search filters the cards without changing or saving an existing choice',async()=>{
   await act(async()=>root.render(<CheckoutTinting items={[first]} onDirtyChange={jest.fn()} onSaved={jest.fn()}/>));
   await click(host.querySelector('[data-testid=choose-tinting-a]'));
-  await type(host.querySelector('input[type=search]'),'39S');
-  expect(host.querySelectorAll('input[type=radio]')).toHaveLength(1);
-  expect(host.textContent).toContain('Therapeutic Orange');
+  await type(dialog().querySelector('input[type=search]'),'39S');
+  expect(dialog().querySelectorAll('input[type=radio]')).toHaveLength(1);
+  expect(dialog().textContent).toContain('Therapeutic Orange');
   expect(api.patch).not.toHaveBeenCalled();
+  await act(async()=>dialog().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  expect(dialog()).toBeNull();
+  expect(api.patch).not.toHaveBeenCalled();
+  expect(host.querySelector('[data-testid=tinting-details]')).toBeNull();
 });
 
 test('failed or uncertain saves keep checkout dirty until retry succeeds',async()=>{
@@ -53,11 +62,11 @@ test('failed or uncertain saves keep checkout dirty until retry succeeds',async(
   await act(async()=>root.render(<CheckoutTinting items={[first]} onDirtyChange={changed} onSaved={jest.fn()}/>));
   await click(host.querySelector('[data-testid=choose-tinting-a]'));
   api.patch.mockRejectedValue(new Error('network'));
-  await click(host.querySelector('input[type=radio]'));
+  await click(dialog().querySelector('input[type=radio]'));
   expect(changed).toHaveBeenLastCalledWith('tinting:a',true);
-  expect(host.querySelector('[role=alert]')).not.toBeNull();
+  expect(dialog().querySelector('[role=alert]')).not.toBeNull();
   api.patch.mockResolvedValue({data:{cart_item:{...first,tinting:colors[0],tinting_price:60000}}});
-  await click([...host.querySelectorAll('button')].find(button=>button.textContent==='Coba simpan lagi'));
+  await click([...dialog().querySelectorAll('button')].find(button=>button.textContent==='Coba simpan lagi'));
   expect(changed).toHaveBeenLastCalledWith('tinting:a',false);
 });
 

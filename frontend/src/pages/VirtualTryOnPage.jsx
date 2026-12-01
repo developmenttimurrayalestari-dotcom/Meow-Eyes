@@ -63,6 +63,7 @@ export default function VirtualTryOnPage() {
   const buy = async () => {
     if (!user) {navigate('/login?redirect=/virtual-try-on');return;}
     if (!variant || stock < 1 || busy) return;
+    if (selected.product_type === 'package') {navigate(`/products/${selected.slug || selected.id}`);return;}
     setBusy(true);setError('');
     try {
       await api.post('/cart', { product_id: selected.id, variant_id: variant.id, quantity: 1 });

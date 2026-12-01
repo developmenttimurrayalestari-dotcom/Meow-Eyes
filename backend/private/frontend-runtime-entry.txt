@@ -33964,7 +33964,7 @@ const ProductDetailPage = () => {
             "x-component": "button",
             "x-id": "ProductDetailPage_346_12",
             "x-dynamic": "false",
-            children: "+ Tambah ke Cart"
+            children: "+ Tambah ke Keranjang"
           }, void 0, false, {
             fileName: _jsxFileName,
             lineNumber: 346,

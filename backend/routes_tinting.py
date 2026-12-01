@@ -24,7 +24,7 @@ router = APIRouter(tags=['tinting'])
 
 @router.patch('/cart/{cart_item_id}/configuration')
 async def configure_item(cart_item_id: str,body: OpticalConfiguration,user: User=Depends(current_user)):
-    from mysql.lenses import validate_index
+    from mysql.lenses import validate_index, validate_package_configuration
     from mysql.commerce import save_prescription, resolve_variant
     from routes_shopping import _cart_payload
     async with session_scope() as s:
@@ -33,6 +33,7 @@ async def configure_item(cart_item_id: str,body: OpticalConfiguration,user: User
         if cart is None: raise HTTPException(404,'Item keranjang tidak ditemukan')
         product=await s.get(m.Product,cart.product_id)
         if not product or not product.is_active or product.deleted_at: raise HTTPException(409,'Produk tidak tersedia')
+        validate_package_configuration(product,body.lens_index_id,body.prescription)
         await validate_index(s,product,body.lens_index_id,lock=True)
         cart.variant_id=(await resolve_variant(s,product,body.variant_id or cart.variant_id)).id
         cart.quantity,cart.lens_index_id=body.quantity,body.lens_index_id

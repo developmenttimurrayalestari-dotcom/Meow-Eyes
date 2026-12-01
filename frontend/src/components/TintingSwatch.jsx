@@ -12,7 +12,7 @@ export const tintingStyle = color => {
 };
 
 export default function TintingSwatch({ color, small = false }) {
-  return <span aria-hidden="true" className={`block max-w-full rounded-[45%] border border-black/10 shadow-inner ${small ? 'h-6 w-9 shrink-0' : 'mx-auto h-20 w-24 sm:h-24 sm:w-28'}`} style={tintingStyle(color)} />;
+  return <span aria-hidden="true" className={`block aspect-square max-w-full rounded-full border border-black/10 shadow-inner ${small ? 'w-6 shrink-0' : 'mx-auto w-24 sm:w-28'}`} style={tintingStyle(color)} />;
 }
 
 export function TintingDetails({ tinting }) {

@@ -24,6 +24,7 @@ from mysql.features import normalize_whatsapp_phone
 from mysql.lenses import indexes_payload, replace_index_types
 from mysql.home_categories import CardInput, cards as home_cards, mutate as mutate_home_card
 from mysql.navigation import MenuInput, STORE as MENU_STORE
+from mysql.footer import FooterInput, footer_data, save_footer
 
 router = APIRouter(prefix="/admin", tags=["admin-content"])
 
@@ -55,6 +56,17 @@ def _subset(payload, allowed):
 async def home_categories_list(admin: User = Depends(require_permission('setting.view'))):
     async with read_session() as session:
         return await home_cards(session)
+
+
+@router.get('/footer')
+async def footer_settings(admin: User = Depends(require_permission('setting.view'))):
+    async with read_session() as session:
+        return await footer_data(session)
+
+
+@router.put('/footer')
+async def update_footer(body: FooterInput, admin: User = Depends(require_permission('setting.update'))):
+    return await save_footer(body, admin.user_id)
 
 
 @router.get('/menus')

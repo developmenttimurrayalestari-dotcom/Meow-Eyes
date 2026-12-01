@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import AdminProducts from './AdminProducts';
 import { api } from '../../lib/api';
+import { toast } from 'sonner';
 
 jest.mock('../../lib/api', () => ({ api: {get:jest.fn(),post:jest.fn(),put:jest.fn()}, apiError:(e,fallback)=>e.response?.data?.detail||fallback, formatIDR:value=>`Rp ${value}` }));
 jest.mock('sonner', () => ({toast:{success:jest.fn(),error:jest.fn()}}));
@@ -13,6 +14,10 @@ let root,host,products;
 const makeProduct = (id,is_active=true) => ({id,name:`Frame ${id}`,sku:id,product_type:'frame',price:100,is_active,main_image:'/frame.png',variants:[]});
 const click = async node => act(async()=>node.click());
 const mount = async()=>act(async()=>root.render(<AdminProducts />));
+const typeInput=async(node,value)=>act(async()=>{
+  Object.getOwnPropertyDescriptor(node instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(node,value);
+  node.dispatchEvent(new Event('input',{bubbles:true}));
+});
 beforeEach(()=>{
   jest.clearAllMocks();jest.spyOn(window,'confirm').mockReturnValue(true);
   products=[makeProduct('a'),makeProduct('b',false)];
@@ -32,6 +37,39 @@ beforeEach(()=>{
   host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();jest.restoreAllMocks();});
+
+test('create includes a nonnegative sales adjustment and shows the customer total',async()=>{
+  await mount();await click(host.querySelector('[data-testid=new-product-btn]'));
+  const input=host.querySelector('[data-testid=pf-sold-adjustment]');
+  expect(input.value).toBe('0');expect(input.labels[0].textContent).toContain('Pertambahan QTY Terjual');
+  await typeInput(host.querySelector('[data-testid=pf-name]'),'New frame');
+  await typeInput(host.querySelector('[data-testid=pf-desc]'),'Description');
+  await typeInput(input,'100');
+  expect(host.querySelector('[data-testid=pf-sold-total]').textContent).toContain('Ditampilkan ke pelanggan: 100');
+  api.post.mockResolvedValue({data:{ok:true}});
+  await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(api.post).toHaveBeenCalledWith('/admin/products',expect.objectContaining({sold_count_adjustment:100}));
+});
+
+test('edit replaces the saved adjustment and leaves the transaction counter out of the update',async()=>{
+  products[0]={...products[0],description:'Description',sold_count:12,sold_count_adjustment:100};
+  await mount();await click(host.querySelector('[data-testid=edit-a]'));
+  expect(host.querySelector('[data-testid=pf-sold-adjustment]').value).toBe('100');
+  expect(host.querySelector('[data-testid=pf-sold-total]').textContent).toContain('Ditampilkan ke pelanggan: 112');
+  await typeInput(host.querySelector('[data-testid=pf-sold-adjustment]'),'35');
+  expect(host.querySelector('[data-testid=pf-sold-total]').textContent).toContain('Ditampilkan ke pelanggan: 47');
+  await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(api.put).toHaveBeenCalledWith('/admin/products/a',expect.objectContaining({sold_count_adjustment:35}));
+  expect(api.put.mock.calls[0][1]).not.toHaveProperty('sold_count');
+});
+
+test.each(['-1','1.5'])('invalid sales adjustment %s cannot be submitted',async value=>{
+  products[0]={...products[0],description:'Description'};
+  await mount();await click(host.querySelector('[data-testid=edit-a]'));
+  await typeInput(host.querySelector('[data-testid=pf-sold-adjustment]'),value);
+  await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(api.put).not.toHaveBeenCalled();expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Pertambahan QTY Terjual'));
+});
 
 test('inactive variants are identified and can be activated without changing their SKU or stock',async()=>{
   products[0]={...products[0],description:'<p>Frame Olbia</p>',variants:['Leopard','Mostgreen','Taupe','Grey'].map((color,index)=>({id:`v${index}`,sku:`SKU-${index}`,color,size:'M',stock:10,reserved:0,is_active:index!==3}))};

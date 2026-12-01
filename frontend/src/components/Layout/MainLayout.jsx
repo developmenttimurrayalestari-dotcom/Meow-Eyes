@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator, DropdownMenuLabel } from
 "../ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "../ui/sheet";
-import FooterPages from "./FooterPages";
+import StorefrontFooter from './StorefrontFooter';
 import PromoPopup from '../PromoPopup';
 import StorefrontMenus, { useStorefrontMenus } from '../StorefrontMenus';
 
@@ -179,35 +179,7 @@ const MainLayout = ({ children }) => {
       <main className="flex-1">{children}</main>
 
       {/* Footer */}
-      <footer className="bg-meow-midnight text-white mt-16 pt-12 pb-24 md:pb-12" data-testid="main-footer">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
-          <div className="col-span-2">
-            <div className="flex items-center gap-2 mb-4">
-              <img src="/logo-meow.jpg" alt="" className="h-9 w-9 rounded-full object-cover" />
-              <p className="font-heading text-2xl font-black">{"Meow Eyes"}</p>
-            </div>
-            <p className="text-white/70 max-w-sm leading-relaxed">{"Marketplace kacamata online dengan ratusan pilihan frame & lensa. Stylish, premium, dan playful — buat mata kucingmu makin glow."}
-
-
-            </p>
-          </div>
-          <div>
-            <p className="font-bold mb-3 text-meow-amber">{"Bantuan"}</p>
-            <ul className="space-y-2 text-white/70">
-              <li><Link to="/faq" data-testid="footer-faq">{"FAQ"}</Link></li>
-              <li><Link to="/contact" data-testid="footer-contact">{"Kontak"}</Link></li>
-              <FooterPages />
-            </ul>
-          </div>
-          <div>
-            <p className="font-bold mb-3 text-meow-amber">{"Eksplorasi"}</p>
-            <ul className="space-y-2 text-white/70"><StorefrontMenus items={menus} location="footer" user={user} /></ul>
-          </div>
-        </div>
-        <div className="max-w-7xl mx-auto px-4 mt-12 text-center text-xs text-white/50">{"© 2026 Meow Eyes — Crafted with 🐾 for cat-eyed humans."}
-
-        </div>
-      </footer>
+      <StorefrontFooter menus={menus} user={user}/>
 
       <StorefrontMenus items={menus} location="mobile" user={user} cartCount={cartCount} />
     </div>);

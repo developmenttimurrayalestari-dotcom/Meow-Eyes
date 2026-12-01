@@ -47,6 +47,7 @@ import AdminHomeCategories from './pages/admin/AdminHomeCategories';
 import AdminTinting from './pages/admin/AdminTinting';
 import AdminLensProducts from './pages/admin/AdminLensProducts';
 import AdminMenus from './pages/admin/AdminMenus';
+import AdminFooter from './pages/admin/AdminFooter';
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminInventory from "./pages/admin/AdminInventory";
 import { AdminVouchers, AdminFlashSales } from "./pages/admin/AdminPromos";
@@ -111,6 +112,7 @@ function AppRouter() {
         <Route path="/admin/popup-banners" element={<AdminPopupBanners />} />
         <Route path="/admin/home-categories" element={<AdminHomeCategories />} />
         <Route path="/admin/menus" element={<AdminMenus />} />
+        <Route path="/admin/footer" element={<AdminFooter />} />
         <Route path="/admin/faqs" element={<AdminFAQs />} />
         <Route path="/admin/pages" element={<AdminPages />} />
         <Route path="/admin/contact-setting" element={<AdminContactSetting />} />

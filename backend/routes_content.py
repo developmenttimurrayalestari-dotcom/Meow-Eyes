@@ -18,6 +18,13 @@ from mysql.features import active_flash_conditions
 router = APIRouter(tags=["content"])
 
 
+@router.get('/footer')
+async def public_footer():
+    from mysql.footer import footer_data
+    async with read_session() as session:
+        return await footer_data(session)
+
+
 @router.get('/menus')
 async def public_menus():
     from mysql.navigation import STORE

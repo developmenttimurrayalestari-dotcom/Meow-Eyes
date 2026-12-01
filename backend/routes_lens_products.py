@@ -25,6 +25,9 @@ class LensProductInput(BaseModel):
     additional_price: Decimal = Field(ge=0, le=1000000000, decimal_places=2, allow_inf_nan=False)
     is_active: bool = True
     sort_order: int = Field(default=0, ge=0, le=9999)
+    recommended_power_range: str = Field(default='', max_length=255)
+    description: str | None = Field(default=None, max_length=10000)
+    thickness_level: str = Field(default='medium', min_length=1, max_length=32)
 
 
 async def payload(s):
@@ -86,6 +89,9 @@ async def write(admin,version,body=None,identity=None,remove=False):
                 row.name=f'{TYPES.get(body.lens_type,category.name)} · Indeks {body.index_value}' + (f' — {body.name}' if body.name else '')
                 row.index_value,row.additional_price=body.index_value,body.additional_price
                 row.is_active,row.sort_order=body.is_active,body.sort_order
+                for field in ('recommended_power_range','description','thickness_level'):
+                    if field in body.model_fields_set:
+                        setattr(row,field,getattr(body,field))
                 await s.flush()
                 await replace_index_types(s,row.id,[category.id])
             if gate is None: gate=m.Setting(key=KEY,is_public=False);s.add(gate)

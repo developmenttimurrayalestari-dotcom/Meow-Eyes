@@ -98,6 +98,7 @@ def test_upgrade_sql_matches_committed_export_and_current_metadata():
             ddl = re.sub(r'\s*google_subject VARCHAR\(255\) COLLATE utf8mb4_bin,', '', ddl)
             ddl = re.sub(r',\s*CONSTRAINT uq_users_google_subject UNIQUE \(google_subject\)', '', ddl)
         if table.name == 'products':
+            ddl = re.sub(r'\s*sold_count_adjustment BIGINT UNSIGNED NOT NULL DEFAULT \'0\',', '', ddl)  # Added by 0018.
             # 0007 adds the nullable deletion marker after the frozen 0005 export.
             ddl = re.sub(r'\s*deleted_at DATETIME\(6\),', '', ddl)
         if table.name == 'roulette_spins':
@@ -189,6 +190,14 @@ def test_revision_is_frozen_and_single_head():
     assert "create_all(" not in source and "drop_all(" not in source
     assert "allow_schema_drop" in source
     assert offline("heads").strip() == f"{EXPECTED_SCHEMA_REVISION} (head)"
+
+
+def test_sold_adjustment_migration_is_additive_and_matches_offline_export():
+    sql = offline('upgrade', '20261127_0017:20261130_0018', '--sql')
+    assert sql == (BACKEND / 'sql/018_product_sold_adjustment.sql').read_text(encoding='utf-8')
+    assert 'ADD COLUMN sold_count_adjustment BIGINT UNSIGNED NOT NULL DEFAULT 0' in sql
+    assert not any(token in sql for token in ('UPDATE products', 'DELETE FROM', 'DROP TABLE', 'DROP COLUMN'))
+    assert "version_num='20261130_0018'" in sql
 
 
 def test_tinting_migration_matches_new_tables_and_keeps_order_history():

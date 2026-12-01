@@ -5,6 +5,23 @@ from . import models as m
 from .api import row_dict
 
 
+def validate_package_configuration(product, index_id, prescription):
+    """Require a lens choice and meaningful prescription for a package purchase."""
+    if product.product_type != 'package':
+        return
+    if not index_id:
+        raise HTTPException(422, 'Produk Paket wajib memilih jenis dan indeks lensa terlebih dahulu.')
+    measurements = ('od_sph', 'os_sph', 'od_cyl', 'os_cyl', 'od_axis', 'os_axis',
+                    'od_add', 'os_add', 'pd', 'pd_total', 'pd_right', 'pd_left')
+    prescription = prescription or {}
+    def filled(value):
+        return value is not None and value != '' and (not isinstance(value, str) or bool(value.strip()))
+    text_present = any(isinstance(prescription.get(key), str) and prescription[key].strip()
+                       for key in ('notes', 'attachment_upload_id'))
+    if not text_present and not any(filled(prescription.get(key)) for key in measurements):
+        raise HTTPException(422, 'Produk Paket wajib mengisi resep: gunakan resep Profil, upload foto, atau isi catatan resep.')
+
+
 async def replace_index_types(s, index_id, type_ids):
     ids = set(type_ids)
     current = set((await s.scalars(select(m.LensIndexType.category_id).where(m.LensIndexType.lens_index_id == index_id))).all())

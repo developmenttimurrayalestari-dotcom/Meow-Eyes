@@ -272,6 +272,7 @@ class Product(BaseModel):
     rating_avg: float = 0
     rating_count: int = 0
     sold_count: int = 0
+    sold_count_adjustment: int = Field(default=0, ge=0, le=2147483647, strict=True)
     is_new_arrival: bool = False
     new_arrival_until: Optional[str] = None
     is_active: bool = True
@@ -282,6 +283,7 @@ class Product(BaseModel):
 
 
 class ProductUpdate(BaseModel):
+    sold_count_adjustment: Optional[int] = Field(default=None, ge=0, le=2147483647, strict=True)
     sale_role: Optional[Literal['main', 'add_on']] = None
     name: Optional[str] = None
     slug: Optional[str] = None
@@ -309,6 +311,7 @@ class ProductUpdate(BaseModel):
 
 
 class ProductCreate(BaseModel):
+    sold_count_adjustment: int = Field(default=0, ge=0, le=2147483647, strict=True)
     sale_role: Literal['main', 'add_on'] = 'main'
     name: str
     slug: Optional[str] = None

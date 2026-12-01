@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronDown, Palette, X } from 'lucide-react';
+import { Palette, X } from 'lucide-react';
 import { api, apiError, formatIDR } from '../lib/api';
 import FormField from './FormField';
 import TintingSwatch, { TintingDetails, TINTING_GROUPS } from './TintingSwatch';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 
 export function TintingPicker({ item, colors, load, loading, loadError, onSaved, onDirtyChange, disabled, onSelect }) {
   const [open,setOpen]=useState(false), [search,setSearch]=useState(''), [kind,setKind]=useState(''), [group,setGroup]=useState('');
@@ -21,16 +22,26 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
   };
   const filtered=(colors || []).filter(color => (!kind || color.kind === kind) && (!group || color.group === group)
     && `${color.code} ${color.name}`.toLowerCase().includes(search.toLowerCase().trim()));
+  const feedback = <>
+    {busy && <p role="status" className="text-xs">Menyimpan tinting dan memperbarui harga…</p>}
+    {error && <div role="alert" className="text-sm text-red-600 space-y-2"><p>{error}</p><div className="flex gap-4"><button type="button" onClick={()=>save(pending)} disabled={disabled || busy} className="underline">Coba simpan lagi</button><button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="underline flex items-center gap-1"><X size={13}/>Tanpa tinting</button></div></div>}
+  </>;
   return <div className="rounded-2xl border border-meow-midnight/10 p-4 space-y-3" data-testid={`tinting-${item.id}`}>
     <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-sm">{item.product.name}</h3>
       <p className="text-xs text-meow-gray">{item.quantity > 1 ? `Satu warna berlaku untuk seluruh ${item.quantity} produk pada baris ini. Biaya dihitung × ${item.quantity}.` : 'Pilih satu warna tinting untuk produk ini (opsional).'}</p>
     </div>{item.tinting && <button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="shrink-0 text-xs text-red-600 underline" aria-label={`Hapus tinting ${item.product.name}`}>Hapus tinting</button>}</div>
     <TintingDetails tinting={item.tinting} />
-    <button type="button" disabled={disabled || busy} aria-expanded={open} onClick={()=>{setOpen(value=>!value);if (!colors && !loading) load();}}
+    <Dialog open={open} onOpenChange={nextOpen=>{if (busy) return;setOpen(nextOpen);if (nextOpen && !colors && !loading) load();}}>
+    <DialogTrigger asChild><button type="button" disabled={disabled || busy}
       className="flex min-h-10 items-center gap-2 text-sm font-bold text-meow-salmon" data-testid={`choose-tinting-${item.id}`}>
-      <Palette className="h-4 w-4" />{item.tinting ? 'Ganti warna tinting' : 'Pilih warna tinting'}<ChevronDown className={`h-4 w-4 ${open ? 'rotate-180' : ''}`} />
-    </button>
-    {open && <div className="space-y-3">
+      <Palette className="h-4 w-4" />{item.tinting ? 'Ganti warna tinting' : 'Pilih warna tinting'}
+    </button></DialogTrigger>
+    <DialogContent className="flex w-[calc(100%_-_2rem)] max-w-4xl max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0" data-testid={`tinting-dialog-${item.id}`}>
+      <DialogHeader className="shrink-0 border-b px-5 py-5 pr-12 text-left sm:px-6 sm:pr-12">
+        <DialogTitle>Pilih warna tinting</DialogTitle>
+        <DialogDescription>{item.product.name}. Pilih satu warna untuk sepasang lensa. Biaya tambahan dihitung per produk. Warna pada layar merupakan ilustrasi.</DialogDescription>
+      </DialogHeader>
+      <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
       <fieldset disabled={disabled || busy} className="grid sm:grid-cols-3 gap-3">
         <FormField label="Cari nama atau kode warna"><input type="search" value={search} onChange={event=>setSearch(event.target.value)} className="rounded-xl border px-3 py-2 text-sm" placeholder="Contoh: Black atau 04S" /></FormField>
         <FormField label="Jenis warna"><select value={kind} onChange={event=>setKind(event.target.value)} className="rounded-xl border px-3 py-2 text-sm"><option value="">Semua jenis</option><option value="solid">Solid</option><option value="gradient">Gradasi</option></select></FormField>
@@ -40,8 +51,8 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
       {loadError && <p role="alert" className="text-sm text-red-600">{loadError} <button type="button" onClick={load} disabled={loading} className="underline">Coba lagi</button></p>}
       {colors && <fieldset disabled={disabled || busy} className="min-w-0"><legend className="mb-2 text-xs font-semibold">Pilihan warna ({filtered.length})</legend>
         {!filtered.length && <p className="text-sm text-meow-gray">Tidak ada warna yang sesuai pencarian.</p>}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[30rem] overflow-y-auto p-0.5">
-          {filtered.map(color=><label key={color.id} className={`cursor-pointer rounded-2xl border p-3 space-y-3 ${current===color.id ? 'border-meow-salmon bg-meow-salmon/5 ring-1 ring-meow-salmon' : 'border-meow-midnight/10 bg-white'}`}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 p-0.5">
+          {filtered.map(color=><label key={color.id} className={`min-w-0 cursor-pointer rounded-2xl border p-3 space-y-3 ${current===color.id ? 'border-meow-salmon bg-meow-salmon/5 ring-1 ring-meow-salmon' : 'border-meow-midnight/10 bg-white'}`}>
             <div className="flex items-center justify-between gap-2"><input type="radio" name={`tinting-${item.id}`} checked={current===color.id} onChange={()=>save(color.id)} className="shrink-0" /><span className="min-w-0 break-all text-xs font-semibold">{color.code}</span></div>
             <TintingSwatch color={color}/><span className="block text-xs font-bold">{color.name}</span>
             <span className="block text-xs text-meow-gray">{color.kind==='gradient'?'Gradasi':'Solid'} · {TINTING_GROUPS[color.group]}</span>
@@ -49,9 +60,11 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
           </label>)}
         </div>
       </fieldset>}
-    </div>}
-    {busy && <p role="status" className="text-xs">Menyimpan tinting dan memperbarui harga…</p>}
-    {error && <div role="alert" className="text-sm text-red-600 space-y-2"><p>{error}</p><div className="flex gap-4"><button type="button" onClick={()=>save(pending)} disabled={disabled || busy} className="underline">Coba simpan lagi</button><button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="underline flex items-center gap-1"><X size={13}/>Tanpa tinting</button></div></div>}
+        {feedback}
+      </div>
+    </DialogContent>
+    </Dialog>
+    {!open && feedback}
   </div>;
 }
 

@@ -1,11 +1,19 @@
 # Generated MySQL 5.7.24 schema
 
-Current application head: `20261112_0009` (93 application tables). Apply migrations
+Current application head: `20261130_0018`. Apply migrations
 with `python -m alembic upgrade head`; the historical 001 export below still ends
 at 0002. Incremental exports 003, 004 and 005 add customer Meowsurement, optional
 manual frames, and the loyalty/games/cashback/replacement domains respectively.
 See [the feature runbook](../../docs/LOYALTY_GAMES_RMA.md) for configuration and
 the verified 0005 installation.
+
+Revision `20261130_0018` adds `products.sold_count_adjustment`, a nonnegative
+admin setting for the additional quantity shown as sold. Existing products
+receive 0; the transaction counter `sold_count` is preserved. Prefer
+`python -m alembic upgrade head` for the upgrade. The reviewed offline increment
+from `20261127_0017` is `018_product_sold_adjustment.sql`; use either Alembic or
+that incremental SQL, not both. Apply the migration before starting the updated
+backend, then deploy the new frontend build. No data re-import is needed.
 
 `001_initial_schema.sql` is the full **fresh-database** export through Alembic
 head `20261106_0002`. It applies the initial schema history `20261106_0001` and
