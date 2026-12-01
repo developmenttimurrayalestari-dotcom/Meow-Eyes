@@ -6,7 +6,7 @@
     ],
     "minor": [
       {"endpoint": "PUT /api/admin/products/{pid}", "issue": "Update endpoint expects full ProductCreate body — partial updates (e.g. {name, price}) return 422 missing description/main_image. Need a ProductUpdate schema with Optional fields, or accept partial dict."},
-      {"endpoint": "Seed data", "issue": "Product slug 'paws-vision' referenced in problem statement does NOT exist in seed.py. Actual seeded slugs: leinz-aero-pria, catlux-aurora-oversized, paket-anak-kittycraft-blue-cut, etc. Either update seed to include paws-vision (matches brand) or update docs."}
+      {"endpoint": "Seed data", "issue": "Product slug 'paws-vision' referenced in problem statement does NOT exist in seed.py. Actual seeded slugs: [fixture produk], catlux-aurora-oversized, paket-anak-kittycraft-blue-cut, etc. Either update seed to include paws-vision (matches brand) or update docs."}
     ]
   },
   "frontend_issues": {

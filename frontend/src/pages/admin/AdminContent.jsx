@@ -1,3 +1,4 @@
+import {AdminModalBackdrop} from "../../components/AdminDialog";
 import FormField from "../../components/FormField";
 import { Navigate } from 'react-router-dom';
 import React, { useCallback, useEffect, useState } from "react";
@@ -70,7 +71,7 @@ export const AdminArticles = () => {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto" onClick={() => setEditing(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-5xl w-full min-w-0 space-y-3 max-h-[90vh] overflow-y-auto" data-testid="article-form">
             <h3 className="font-heading font-extrabold text-xl">{editing.id ? "Edit" : "Buat"} Artikel</h3>
             <FormField label="Judul artikel"><input required placeholder="Judul" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="art-title" /></FormField>
@@ -97,7 +98,7 @@ export const AdminArticles = () => {
               <button type="submit" className="btn-primary flex-1" data-testid="art-save">Simpan</button>
             </div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );
@@ -152,7 +153,7 @@ export const AdminKnowledge = () => {
         </table>
       </div>
       {editing && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto" onClick={() => setEditing(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-5xl w-full min-w-0 space-y-3 max-h-[90vh] overflow-y-auto" data-testid="knowledge-form">
             <h3 className="font-heading font-extrabold text-xl">{editing.id ? "Edit" : "Buat"} Knowledge</h3>
             <FormField label="Jenis product knowledge"><select value={editing.knowledge_type} onChange={(e) => setEditing({ ...editing, knowledge_type: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none">
@@ -178,7 +179,7 @@ export const AdminKnowledge = () => {
             <label className="block text-sm font-bold">Status publikasi<select value={editing.status || (editing.is_published ? "published" : "draft")} onChange={(e) => setEditing({ ...editing, status: e.target.value, is_published: e.target.value === "published" })} className="w-full px-3 py-2 mt-1 rounded-xl bg-meow-bg"><option value="draft">Draft</option><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Archived</option></select></label>
             <div className="flex gap-2"><button type="button" onClick={() => setEditing(null)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">Simpan</button></div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );
@@ -282,7 +283,7 @@ export const AdminBannersV2 = ({ popup = false }) => {
         <td className="p-3"><div className="flex gap-3"><button type="button" disabled={saving} onClick={() => setEditing({ ...b })} className="text-xs text-meow-amber font-bold">Edit</button><button type="button" disabled={saving} onClick={async () => { if (!window.confirm(`Hapus banner "${b.title}"?`)) return; try { await api.delete(`/admin/banners-v2/${b.id}`); await load(); } catch (err) { setError(adminError(err)); } }} className="text-xs text-red-500 font-bold" data-testid={`del-banner-${b.id}`}>Hapus</button></div></td>
       </tr>)}</tbody></table>{!items.length && <p className="p-6 text-sm text-meow-gray">{popup ? 'Belum ada banner popup.' : 'Belum ada banner.'}</p>}</div>
       {editing && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto" onClick={() => setEditing(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-3 max-h-[90dvh] overflow-y-auto" data-testid="banner-form">
             <h3 className="font-heading font-extrabold text-xl">Banner</h3>
             <FormField label="Judul banner"><input required placeholder="Judul" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
@@ -334,7 +335,7 @@ export const AdminBannersV2 = ({ popup = false }) => {
             </label>
             <div className="flex gap-2"><button type="button" onClick={() => setEditing(null)} className="btn-secondary flex-1">Batal</button><button type="submit" disabled={saving} className="btn-primary flex-1 disabled:opacity-50">{saving ? "Menyimpan…" : "Simpan"}</button></div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );
@@ -375,7 +376,7 @@ export const AdminFAQs = () => {
         ))}
       </div>
       {editing && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={() => setEditing(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-3" data-testid="faq-form">
             <FormField label="Pertanyaan FAQ"><input required placeholder="Pertanyaan" value={editing.question} onChange={(e) => setEditing({ ...editing, question: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="faq-q" /></FormField>
             <FormField label="Jawaban FAQ"><textarea required rows={4} placeholder="Jawaban" value={editing.answer} onChange={(e) => setEditing({ ...editing, answer: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="faq-a" /></FormField>
@@ -386,7 +387,7 @@ export const AdminFAQs = () => {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} /> Aktif</label>
             <div className="flex gap-2"><button type="button" onClick={() => setEditing(null)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">Simpan</button></div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );
@@ -428,7 +429,7 @@ export const AdminPages = () => {
         ))}
       </div>
       {editing && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto" onClick={() => setEditing(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-5xl w-full min-w-0 space-y-3 max-h-[90vh] overflow-y-auto" data-testid="page-form">
             <FormField label="Jenis halaman CMS"><select value={editing.page_type} onChange={(e) => setEditing({ ...editing, page_type: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none">
               <option value="about">About</option>
@@ -445,7 +446,7 @@ export const AdminPages = () => {
             </select></FormField>
             <div className="flex gap-2"><button type="button" onClick={() => setEditing(null)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">Simpan</button></div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );
@@ -541,7 +542,7 @@ export const AdminStaff = () => {
         </table>
       </div>
       {creating && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={() => setCreating(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-3" data-testid="staff-form">
             <h3 className="font-heading font-extrabold text-xl">Staff Baru</h3>
             <FormField label="Nama staf"><input required placeholder="Nama" value={creating.name} onChange={(e) => setCreating({ ...creating, name: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="st-name" /></FormField>
@@ -552,10 +553,10 @@ export const AdminStaff = () => {
             </select></FormField>
             <div className="flex gap-2"><button type="button" onClick={() => setCreating(null)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">Buat</button></div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
       {editingPerms && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={() => setEditingPerms(null)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4">
           <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-3 max-h-[80vh] overflow-y-auto" data-testid="perms-form">
             <h3 className="font-heading font-extrabold text-xl">Permissions: {editingPerms.name}</h3>
             <div className="grid grid-cols-2 gap-2 text-sm">
@@ -573,7 +574,7 @@ export const AdminStaff = () => {
             </div>
             <div className="flex gap-2"><button onClick={() => setEditingPerms(null)} className="btn-secondary flex-1">Batal</button><button onClick={savePerms} className="btn-primary flex-1" data-testid="perms-save">Simpan</button></div>
           </div>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );

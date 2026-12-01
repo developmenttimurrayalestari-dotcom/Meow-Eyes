@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, Ruler, Save } from "lucide-react";
 import { api } from "../../lib/api";
 import { profileNumeric, profileRequestError } from "../../lib/customerProfile";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/AdminDialog";
 
 const dimensions = [["a", "A — lebar lens box"], ["b", "B — tinggi lens box"], ["dbl", "DBL — jarak lens box"], ["ed", "ED — diameter efektif (opsional)"], ["temple_length", "Panjang tangkai (opsional)"]];
 export const frameSpecValues = (spec = {}) => ({
@@ -63,11 +63,11 @@ export default function FrameSpecificationEditor({ product, onClose }) {
       <SpecFields title="Spesifikasi dasar produk" value={spec} onChange={setSpec} id="default-frame" />
       {variants.length > 0 && <section className="space-y-3"><h3 className="font-bold text-lg">Spesifikasi per varian</h3><p className="text-sm text-meow-gray">Gunakan ukuran dasar jika seluruh dimensi varian sama. Untuk varian ukuran berbeda, nonaktifkan pilihan tersebut dan isi ukuran yang sesuai.</p>{variants.map(row => {
         const detail = (product.variants || []).find(item => item.id === row.variant_id) || row;
-        const label = [detail.sku, detail.color, detail.size].filter(Boolean).join(" · ") || row.variant_id;
+        const label = [detail.sku, detail.color].filter(Boolean).join(" · ") || row.variant_id;
         return <section key={row.variant_id} className="rounded-2xl border border-meow-midnight/10 p-4" data-testid={"frame-variant-spec-" + row.variant_id}><h4 className="font-semibold">{label}</h4>{detail.is_active === false && <p className="text-xs text-meow-gray">Varian nonaktif</p>}<label className="flex items-start gap-2 text-sm mt-3"><input type="checkbox" checked={row.inherit_default} onChange={event => updateVariant(row.variant_id, { inherit_default: event.target.checked, ...(!event.target.checked && !Object.values(row.specification).some(value => typeof value === "number" || (typeof value === "string" && value)) ? { specification: frameSpecValues(spec) } : {}) })} /><span>Gunakan spesifikasi dasar untuk {label}</span></label>{!row.inherit_default && <div className="mt-4"><SpecFields title={"Ukuran khusus " + label} value={row.specification} id={"variant-" + row.variant_id} onChange={value => updateVariant(row.variant_id, { specification: value })} /></div>}</section>;
       })}</section>}
       {success && <p className="rounded-2xl bg-meow-mint/15 p-4 text-sm" role="status">{success}</p>}
-      <div className="flex flex-wrap gap-3"><button type="button" onClick={onClose} disabled={saving} className="btn-secondary">Tutup</button><button type="submit" className="btn-primary inline-flex items-center gap-2 disabled:opacity-50" disabled={saving || conflict} data-testid="save-frame-specification">{saving ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}Simpan spesifikasi</button></div>
+      <div className="flex flex-wrap gap-3"><button type="button" onClick={onClose} disabled={saving} className="btn-secondary">Batalkan</button><button type="submit" className="btn-primary inline-flex items-center gap-2 disabled:opacity-50" disabled={saving || conflict} data-testid="save-frame-specification">{saving ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}Simpan spesifikasi</button></div>
     </fieldset></form>}
     {error && <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-800"><p>{error}</p>{conflict && <p className="mt-2">Spesifikasi berubah sejak dibuka. Muat versi terbaru sebelum mengulangi perubahan.</p>}<button type="button" onClick={() => load()} className="underline mt-3">Muat spesifikasi terbaru</button></div>}
   </DialogContent></Dialog>;

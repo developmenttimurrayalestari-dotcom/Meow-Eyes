@@ -55,6 +55,16 @@ test('four active variants remain selectable and the fourth variant is used when
   expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({product_id:'frame',variant_id:'v4',quantity:1}));
 });
 
+test('legacy variant sizes are hidden while the selected variant ID is retained',async()=>{
+  const fallback=api.get.getMockImplementation();
+  api.get.mockImplementation((url,config)=>url==='/products/frame'?Promise.resolve({data:{product:{...product,variants:product.variants.map(v=>({...v,size:'M'}))},breadcrumb:[],reviews:[],related:[]}}):fallback(url,config));
+  await mount();
+  expect(host.querySelector('[data-testid=variant-SILVER]').textContent.trim()).toBe('Silver');
+  expect(host.querySelector('[data-testid=variant-BLACK]').textContent.trim()).toBe('Black');
+  await click(host.querySelector('[data-testid=variant-BLACK]'));await click(host.querySelector('[data-testid=add-to-cart-btn]'));await click(host.querySelector('[data-testid=addon-skip]'));
+  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({product_id:'frame',variant_id:'v2',quantity:1}));
+});
+
 
 test.each([
   [['/green.png','/taupe.png','/grey.png'],['/leopard.png','/green.png','/taupe.png','/grey.png']],

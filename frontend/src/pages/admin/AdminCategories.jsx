@@ -1,7 +1,8 @@
+import {AdminModalBackdrop} from "../../components/AdminDialog";
 import FormField from "../../components/FormField";
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, apiError } from '../../lib/api';
-import { Plus, Edit2, Trash2, Tags, X } from 'lucide-react';
+import { Plus, Edit2, Trash2, Tags } from 'lucide-react';
 import { toast } from 'sonner';
 import { ADMIN_MASTER_GROUPS } from '../../lib/masterCategories';
 
@@ -52,13 +53,13 @@ export default function AdminCategories() {
       {loading ? <p role="status" className="p-6">Memuat master data…</p> : <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="master-category-table"><thead className="bg-meow-bg"><tr><th className="text-left p-4">Nama</th><th className="text-left p-4">Status</th><th className="text-right p-4">Aksi</th></tr></thead><tbody>{shown.map(item => <tr key={item.id} className="border-t"><td className="p-4 font-semibold">{item.name}</td><td className="p-4">{item.is_active ? 'Aktif' : 'Nonaktif'}</td><td className="p-4"><div className="flex justify-end gap-3"><button aria-label={`Edit ${item.name}`} onClick={() => open(item)} className="flex items-center gap-1 text-meow-salmon"><Edit2 size={14} />Edit</button><button aria-label={`Hapus ${item.name}`} onClick={() => remove(item)} className="flex items-center gap-1 text-red-600"><Trash2 size={14} />Hapus</button></div></td></tr>)}</tbody></table>{!shown.length && <p className="text-center p-8 text-meow-gray">Tidak ada data pada grup ini.</p>}</div>}
       <div className="p-4 border-t flex justify-between text-sm"><button disabled={page <= 1} onClick={() => setPage(page - 1)}>Sebelumnya</button><span>{Math.min(page, pageCount)} / {pageCount}</span><button disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Berikutnya</button></div>
     </section>
-    {editing && <div className="fixed inset-0 z-50 bg-black/60 p-4 grid place-items-center" onClick={() => !saving && setEditing(null)}><form role="dialog" aria-modal="true" aria-labelledby="master-form-title" onSubmit={save} onClick={e => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4">
-      <div className="flex justify-between items-center"><h2 id="master-form-title" className="text-xl font-bold">{editing.id ? 'Edit' : 'Tambah'} {label}</h2><button type="button" aria-label="Tutup form" disabled={saving} onClick={() => setEditing(null)}><X size={20} /></button></div>
+    {editing && <AdminModalBackdrop className="fixed inset-0 z-50 bg-black/60 p-4 grid place-items-center"><form role="dialog" aria-modal="true" aria-labelledby="master-form-title" onSubmit={save} onClick={e => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4">
+      <div className="flex justify-between items-center gap-3"><h2 id="master-form-title" className="text-xl font-bold">{editing.id ? 'Edit' : 'Tambah'} {label}</h2><button type="button" className="text-sm font-semibold" disabled={saving} onClick={() => setEditing(null)}>Batalkan</button></div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <label className="block text-sm">Nama<input required maxLength={group === 'gender' ? 64 : 255} value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} className="w-full bg-meow-bg rounded-xl border px-3 py-2 mt-1" /></label>
       {!editing.id && group === 'product_type' && <label className="block text-sm">Jenis produk sistem<select required disabled={!productTypes.length} value={editing.code} onChange={e => setEditing({ ...editing, code: e.target.value })} className="w-full bg-meow-bg rounded-xl border px-3 py-2 mt-1"><option value="">Pilih jenis</option>{productTypes.map(item => <option key={item.code} value={item.code}>{`${item.name}`}</option>)}</select>{!productTypes.length && <span role="alert" className="block text-red-700 mt-1">Pilihan Jenis Produk belum tersedia. Muat ulang halaman setelah backend diperbarui.</span>}</label>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.is_active} onChange={e => setEditing({ ...editing, is_active: e.target.checked })} />Aktif</label>
       <div className="flex gap-3"><button type="button" className="btn-secondary flex-1" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="btn-primary flex-1" disabled={saving || (!editing.id && group === 'product_type' && !productTypes.length)}>{saving ? 'Menyimpan…' : 'Simpan'}</button></div>
-    </form></div>}
+    </form></AdminModalBackdrop>}
   </div>;
 }

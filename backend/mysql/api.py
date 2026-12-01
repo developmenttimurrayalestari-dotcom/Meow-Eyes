@@ -30,7 +30,8 @@ def json_value(value: Any) -> Any:
 
 def row_dict(instance: Any) -> dict[str, Any]:
     return {c.name: json_value(getattr(instance, c.name))
-            for c in instance.__table__.columns if c.computed is None}
+            for c in instance.__table__.columns if c.computed is None
+            and not (isinstance(instance,m.ProductVariant) and c.name=='size')}
 
 
 def values_for(model: Any, payload: dict[str, Any]) -> dict[str, Any]:

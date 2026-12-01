@@ -1,3 +1,4 @@
+import {AdminModalBackdrop} from "../../components/AdminDialog";
 import FormField from "../../components/FormField";
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, apiError } from '../../lib/api';
@@ -62,7 +63,7 @@ export default function AdminInventory() {
     {error&&<p role="alert" className="rounded-xl bg-red-50 text-red-700 p-4">{error}</p>}
     <section><h2 className="font-bold mb-3">Stok Produk ({filter(items).length})</h2>{table(filter(items))}</section>
     <section><h2 className="font-bold mb-2">Stok Produk yang Dihapus ({filter(deleted).length})</h2><p className="text-xs text-meow-gray mb-3">Data stok disimpan untuk riwayat. Baris abu-abu tidak dapat diubah.</p>{table(filter(deleted),true)}</section>
-    {editing&&<div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={()=>!saving&&setEditing(null)}>
+    {editing&&<AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4">
       <form onSubmit={adjust} onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="stock-title" className="bg-white rounded-3xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto space-y-3">
         <h3 id="stock-title" className="font-heading font-extrabold text-lg">Adjust Stok: {editing.name}</h3>
         <p className="text-xs text-meow-gray">{editing.sku} · Stok: {editing.stock} · Reserved: {editing.reserved} · Tersedia: {editing.stock-editing.reserved}</p>
@@ -73,6 +74,6 @@ export default function AdminInventory() {
         <label className="block text-sm">Catatan (opsional)<textarea value={note} disabled={saving} onChange={e=>setNote(e.target.value)} className="block w-full rounded-xl bg-meow-bg px-3 py-2 mt-1" data-testid="inv-note"/></label>
         <div className="flex gap-2"><button type="button" disabled={saving} onClick={()=>setEditing(null)} className="btn-secondary flex-1">Batal</button><button disabled={saving} className="btn-primary flex-1" data-testid="inv-save">{saving?'Menyimpan...':'Simpan'}</button></div>
       </form>
-    </div>}
+    </AdminModalBackdrop>}
   </div>;
 }

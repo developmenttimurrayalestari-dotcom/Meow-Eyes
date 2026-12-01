@@ -88,7 +88,7 @@ async def sql_client():
             s.add(m.Category(id="cat", name="Frames", slug="frames"))
             await s.flush()
             s.add(m.Category(id="child", group_type="frame_shape", code="legacy-round", name="Round", slug="round"))
-            s.add(m.Brand(id="brand", name="Leinz", slug="leinz"))
+            s.add(m.Brand(id="brand", name="Contoh Brand", slug="contoh-brand"))
             await s.flush()
             s.add(m.Product(id="product", name="Frame 100%", slug="frame", sku="FRAME", description="Description",
                             price=Decimal("100.10"), main_image="/frame.png", primary_category_id="child", brand_id="brand"))
@@ -282,7 +282,7 @@ def test_product_import_atomic_validation_and_stable_variant_ids():
     async def run():
         async with sql_client() as (client, factory, _):
             record = {"product_name": "Imported frame", "product_type": "frame", "product_slug": "frame",
-                "main_category": "round", "brand": "Leinz", "variant_sku": "VARIANT", "variant_price": 200,
+                "main_category": "round", "brand": "Contoh Brand", "variant_sku": "VARIANT", "variant_price": 200,
                 "variant_stock": 9, "is_active": 0}
             invalid = _workbook([record, {**record, "product_slug": "another", "variant_sku": "OTHER", "variant_stock": -2}])
             preview = await client.post("/api/admin/products/import/preview", files={"file": ("data.xlsx", invalid)})

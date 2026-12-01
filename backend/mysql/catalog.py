@@ -105,7 +105,7 @@ PRODUCT_FIELDS = frozenset({
     "main_image", "min_stock_alert", "is_active", "seo_title", "seo_description",
     "is_new_arrival", "new_arrival_until", "sold_count_adjustment",
 })
-VARIANT_FIELDS = frozenset({"color", "color_hex", "size", "lens_type", "sku", "price_override", "is_active"})
+VARIANT_FIELDS = frozenset({"color", "color_hex", "lens_type", "sku", "price_override", "is_active"})
 
 
 async def write_product(session: AsyncSession, payload: dict[str, Any], *,
@@ -192,6 +192,7 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
                 raise HTTPException(422, "Stok reserved dikelola oleh transaksi checkout")
             before_stock = variant.stock or 0
             apply_fields(variant, raw, VARIANT_FIELDS)
+            variant.size = None  # Product variants no longer have a size dimension.
             if "stock" in raw:
                 try:
                     stock = int(raw["stock"])

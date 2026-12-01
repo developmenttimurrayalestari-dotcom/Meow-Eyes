@@ -149,7 +149,8 @@ const ProductDetailPage = () => {
         <span aria-current="page" className="text-meow-midnight font-semibold">{p?.["name"]}</span>
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      {/* Keep the gallery row intrinsic so long optical forms cannot push the description down. */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[max-content_1fr] lg:items-start gap-8">
         {/* Gallery */}
         <div className="lg:col-span-7">
           <div className="rounded-[32px] overflow-hidden bg-white aspect-square" data-testid="gallery-main">
@@ -169,7 +170,7 @@ const ProductDetailPage = () => {
         </div>
 
         {/* Info */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 space-y-5">
           {data.brand &&
           <p className="text-xs uppercase tracking-[0.2em] font-bold text-meow-salmon" data-testid="pd-brand">{data.brand?.["name"]}</p>
           }
@@ -200,7 +201,7 @@ const ProductDetailPage = () => {
               className={`px-4 py-2 rounded-full border-2 text-sm font-semibold ${selectedVariant?.id === v.id ? "border-meow-salmon bg-meow-salmon/10 text-meow-salmon" : "border-meow-midnight/10 hover:border-meow-midnight"}`}
               data-testid={`variant-${v.sku}`}>
                     {v.color_hex && <span className="inline-block h-3 w-3 rounded-full mr-2 align-middle" style={{ background: v.color_hex }} />}
-                    {[v?.["color"], v?.["size"], v?.["lens_type"]].filter(Boolean).join(" · ")}
+                    {[v?.["color"], v?.["lens_type"]].filter(Boolean).join(" · ")}
                   </button>
               )}
               </div>
@@ -238,11 +239,9 @@ const ProductDetailPage = () => {
             <div><Sparkles className="h-5 w-5 mx-auto text-meow-salmon" /><p className="mt-1 font-bold">{"Dapat Poin"}</p></div>
           </div>
         </div>
-      </div>
-
       {/* Description */}
-      <section className="mt-10 grid lg:grid-cols-3 gap-6" data-testid="pd-desc-section">
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6">
+      <section className="mt-2 lg:mt-0 lg:col-span-7 lg:col-start-1 lg:row-start-2 grid gap-6" data-testid="pd-desc-section">
+        <div className="bg-white rounded-3xl p-6">
           <h3 className="font-heading text-2xl font-extrabold mb-3">{"Tentang Produk"}</h3>
           <HtmlContent html={p?.["description"]} className="text-meow-gray leading-relaxed" data-testid="product-description" />
         </div>
@@ -260,6 +259,7 @@ const ProductDetailPage = () => {
           </dl>
         </div>
       </section>
+      </div>
 
       {/* Reviews */}
       {data.reviews?.length > 0 &&

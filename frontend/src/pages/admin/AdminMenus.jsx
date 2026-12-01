@@ -3,7 +3,7 @@ import { Plus, RefreshCw } from 'lucide-react';
 import { api, apiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import FormField from '../../components/FormField';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../components/AdminDialog';
 import { MENU_LOCATIONS } from '../../components/StorefrontMenus';
 import { toast } from 'sonner';
 import { cmsPagePath } from '../../lib/cmsPages';

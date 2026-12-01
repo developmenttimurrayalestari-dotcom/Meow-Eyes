@@ -1064,7 +1064,7 @@ API admin GET `/api/admin/banners-v2` menerima `position=popup` atau
 Buka **Admin → Konten CMS → Kategori Pilihan Beranda**
 (`/admin/home-categories`). Menu ini mengelola card pada bagian Kategori Pilihan
 di beranda. Empat card awal mengikuti konfigurasi lama: Frame, Lensa, Paket
-Hemat, dan Leinz Series. Semua dapat diedit atau dihapus melalui halaman ini.
+Hemat, dan Series. Semua dapat diedit atau dihapus melalui halaman ini.
 
 - **Tambah Card**: isi judul, keterangan singkat bila perlu, dan tautan tujuan.
   Tautan dapat berupa path internal seperti `/shop-now?product_type=frame`,
@@ -1239,7 +1239,7 @@ gradasi, kelompok warna, harga tambahan, status aktif, urutan, dan catatan
 referensi internal. Staff mengikuti permission `product.view/create/update/delete`.
 Pratinjau memakai kartu warna oval, pencarian kode/nama, dan filter jenis/kelompok.
 
-Data awal diambil dari `Leinz-Master-Tinting.json`: 66 entri tersedia di admin,
+Data awal diambil dari katalog tinting yang diimpor: 66 entri tersedia di admin,
 61 aktif. Lima entri (`400`, `42S`, `CON`, `CONG`, `NOTE`) belum dijual pada
 checkout karena belum ada pratinjau HEX atau merupakan layanan khusus/sampel.
 Admin dapat melengkapi warna dan meninjau statusnya. Harga awal yang disetujui:
@@ -1472,6 +1472,70 @@ upload lama yang memerlukan izin symlink Windows dikecualikan. Audit 421
 kontrol form tidak menemukan label yang hilang. Build produksi berhasil dengan
 peringatan dependency MediaPipe yang sudah ada.
 
+### Modal admin tetap terbuka saat area luar diklik
+
+Seluruh modal form dan detail di admin memakai aturan penutupan yang sama:
+klik pada area luar modal dan tombol Escape tidak menutup modal atau menghapus
+draft. Untuk membatalkan pengisian, gunakan tombol **Batal/Batalkan** yang
+tersedia pada modal. Penyimpanan yang berhasil tetap mengikuti alur sebelumnya.
+Aturan ini mencakup pemilih gambar serta editor produk, kategori, konten,
+banner, promo, inventory, menu, tinting, lensa, pelanggan, dan pesanan.
+
+`AdminModalBackdrop` dan `DialogContent` dari `components/AdminDialog.jsx`
+menjadi komponen bersama untuk modal admin. Dialog publik tetap menggunakan
+`components/ui/dialog.jsx` dengan perilaku penutupan bawaan. Tidak ada perubahan
+database atau migrasi tambahan.
+
+Validasi: 379 tes pada 64 suite frontend lulus. Tes regresi mencakup draft
+produk, draft URL gambar, penutupan eksplisit, dan perilaku dialog publik.
+Audit label memeriksa 415 kontrol tanpa masalah. Build produksi dan shell
+offline berhasil; peringatan dependency MediaPipe yang sudah ada tetap muncul.
+
+### Deskripsi produk di bawah galeri desktop
+
+Pada desktop, deskripsi dan spesifikasi berada di kolom kiri tepat setelah
+galeri. Kolom informasi, pembelian, resep, dan tinting menempati sisi kanan
+tanpa mendorong deskripsi ke bawah. Urutan mobile tetap galeri, informasi
+dan formulir produk, lalu deskripsi dan spesifikasi. Tidak ada perubahan
+database. Seluruh 22 tes detail produk yang sudah ada lulus.
+
+### Varian produk tanpa ukuran
+
+Form tambah/edit produk tidak lagi menampilkan **Ukuran varian** dan tidak
+mengisi nilai bawaan M. Varian tetap memiliki warna, kode HEX, SKU, stok, dan
+status aktif. Detail produk, keranjang, pilihan Add On, Virtual Try-On, serta
+editor spesifikasi frame hanya menampilkan identitas varian yang digunakan.
+
+API produk tidak mengeluarkan atribut ukuran pada data varian. Penyimpanan
+produk mengosongkan ukuran lama dan mengabaikan ukuran yang dikirim klien lama.
+Duplikasi, impor JSON, dan impor Excel tidak mengembalikan data ukuran. Kolom
+`variant_size` dihapus dari template Excel; file lama yang masih memiliki kolom
+itu tetap dapat diproses dan nilainya diabaikan. Label pada transaksi baru dan
+laporan inventory tidak lagi menyertakan ukuran varian.
+
+Untuk menghapus nilai ukuran yang sudah tersimpan, dari direktori `backend`
+jalankan pada server setelah deploy:
+
+```bash
+.venv_backend/bin/python -m scripts.clear_variant_sizes
+.venv_backend/bin/python -m scripts.clear_variant_sizes --apply
+```
+
+Perintah pertama menampilkan jumlah varian yang masih memiliki ukuran.
+`--apply` mengosongkan ukuran seluruh varian, termasuk varian nonaktif, dalam
+satu transaksi. ID, SKU, warna, stok, reservasi, serta snapshot dan nilai order
+tetap dipertahankan. Pengulangan perintah tidak mengubah varian yang sudah
+kosong. Kolom nullable lama dipertahankan untuk kompatibilitas skema, tanpa
+migrasi atau revisi Alembic tambahan.
+
+Validasi: 46 tes frontend dan 74 tes backend terkait lulus. Satu tes symlink
+lama terhalang izin Windows; satu tes upload dengan kebutuhan izin serupa
+dikecualikan. Audit 415 kontrol form tidak menemukan label yang hilang.
+Tiga tes tambahan pembersihan teks juga lulus setelah ukuran dikeluarkan dari
+daftar atribut teks varian. Build produksi berhasil dengan peringatan
+dependency MediaPipe yang sudah ada. Database server belum dibersihkan
+otomatis; gunakan perintah pembersihan di atas sesudah deploy.
+
 ### Penggabungan Lens Indexes ke Produk Lensa & Harga
 
 Sidebar admin hanya menampilkan **Produk Lensa & Harga** pada
@@ -1495,3 +1559,39 @@ Validasi: 27 tes frontend dan 13 tes backend terkait lensa, navigasi admin,
 dan pemilihan lensa produk lulus. Audit 416 kontrol form tidak menemukan label
 yang hilang. Build produksi berhasil dengan peringatan dependency MediaPipe
 yang sudah ada.
+
+### Penghapusan penyebutan merek pada teks toko
+
+Teks beranda, placeholder pencarian, kartu kategori bawaan, template impor,
+dan data contoh menggunakan teks tanpa penyebutan merek yang dihapus.
+Nama produk mempertahankan kata-kata lain yang tersisa; tidak dibuat merek
+pengganti. Produk contoh yang tidak memiliki merek memakai relasi brand kosong.
+
+Untuk membersihkan konten lama di database, tersedia perintah generik dari
+direktori `backend`:
+
+```bash
+.venv_backend/bin/python -m scripts.replace_store_text --search "NAMA_MEREK"
+.venv_backend/bin/python -m scripts.replace_store_text --search "NAMA_MEREK" --apply
+```
+
+Ganti `NAMA_MEREK` dengan teks yang ingin dihapus. Perintah pertama hanya
+menampilkan jumlah perubahan; `--apply` menyimpannya dalam satu transaksi.
+Pencarian tidak membedakan huruf besar/kecil. Argumen opsional `--replacement`
+dapat digunakan jika suatu saat diperlukan teks pengganti; default adalah
+penghapusan. Brand yang namanya menjadi kosong dilepas dari produk dan
+master brand dihapus. Judul kosong dinonaktifkan pada konten dengan flag aktif,
+atau dikembalikan ke draft pada artikel. Pengaturan menu/kartu/footer memakai
+versi baru setelah teks berubah agar draft admin lama tidak menimpa hasilnya.
+
+Pembersihan mencakup teks produk, kategori, artikel, CMS, FAQ, banner, kontak,
+pesan WhatsApp bawaan, dan pengaturan tampilan toko. ID, slug, SKU, URL, file
+gambar, data pribadi pelanggan, serta snapshot dan nilai transaksi pesanan
+dipertahankan. Tidak ada migrasi skema tambahan. Database server belum diubah
+otomatis; jalankan perintah pada server sesudah kode terbaru tersedia.
+
+Validasi: 20 tes frontend dan 18 tes backend terkait lulus, termasuk preview,
+penghapusan master brand kosong, relasi produk, HTML/URL, versi konten,
+idempotensi, snapshot pesanan, dan seed contoh. Satu tes upload lama yang
+memerlukan symlink Windows dikecualikan. Build produksi berhasil dengan
+peringatan dependency MediaPipe yang sudah ada.

@@ -572,7 +572,7 @@ async def perm_list(admin: User = Depends(current_admin)):
 IMPORT_TEMPLATE_HEADERS = [
     "product_name", "product_type", "product_slug", "brand", "main_category",
     "description", "specification", "gender_segment", "frame_shape", "material",
-    "variant_sku", "variant_color", "variant_color_hex", "variant_size",
+    "variant_sku", "variant_color", "variant_color_hex",
     "variant_price", "variant_discount_price", "variant_stock", "variant_weight",
     "variant_image_url", "lens_type", "lens_index", "is_active", "seo_title", "seo_description",
 ]
@@ -587,15 +587,15 @@ async def import_template(admin: User = Depends(require_permission("product.impo
     ws.title = "Products"
     ws.append(IMPORT_TEMPLATE_HEADERS)
     ws.append([
-        "Frame Leinz Premium", "frame", "frame-leinz-premium", "Leinz", "Leinz",
+        "Frame Premium", "frame", "frame-premium", "", "Frame",
         "Frame premium acetate ringan", '{"garansi":"12 bulan"}', "Pria", "Round", "Acetate",
-        "LEINZ-BLK-M", "Black", "#000000", "M", 250000, 220000, 10, 120,
+        "BLK", "Black", "#000000", 250000, 220000, 10, 120,
         "https://images.unsplash.com/photo-1772009288423-96090d2998c7?w=900", "", "", 1,
-        "Leinz Premium Frame", "Frame Leinz Premium acetate",
+        "Premium Frame", "Frame Premium acetate",
     ])
     ws.append([
-        "Frame Leinz Premium", "frame", "frame-leinz-premium", "Leinz", "Leinz",
-        "", "", "Pria", "Round", "Acetate", "LEINZ-GLD-M", "Gold", "#FCA311", "M",
+        "Frame Premium", "frame", "frame-premium", "", "Frame",
+        "", "", "Pria", "Round", "Acetate", "GLD", "Gold", "#FCA311",
         275000, "", 7, 120, "https://images.unsplash.com/photo-1618677366787-9727aacca7ea?w=900",
         "", "", 1, "", "",
     ])
@@ -760,7 +760,6 @@ async def import_commit(file: UploadFile = File(...), admin: User = Depends(requ
             variants = [{"sku": str(rec["variant_sku"]).strip(),
                 "color": str(rec.get("variant_color") or "").strip() or None,
                 "color_hex": str(rec.get("variant_color_hex") or "").strip() or None,
-                "size": str(rec.get("variant_size") or "").strip() or None,
                 "lens_type": str(rec.get("lens_type") or "").strip() or None,
                 "stock": _number(rec["variant_stock"], integer=True),
                 "price_override": _number(rec["variant_price"])} for rec in records]

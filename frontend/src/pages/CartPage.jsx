@@ -94,7 +94,7 @@ const CartPage = () => {
                   <div className="flex-1 min-w-0">
                     <Link to={`/products/${it.product.slug}`} className="font-bold hover:text-meow-salmon line-clamp-1">{it.product?.["name"]}</Link>
                     {it.variant &&
-                <p className="text-xs text-meow-gray">{[it.variant?.["color"], it.variant?.["size"], it.variant?.["lens_type"]].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs text-meow-gray">{[it.variant?.["color"], it.variant?.["lens_type"]].filter(Boolean).join(" · ")}</p>
                 }
                     {it.lens_product &&
                 <p className="text-xs text-meow-mint mt-1">{"+ Lensa: "}<span className="font-bold">{it.lens_product?.["name"]}</span>{it.lens_index ? ` · ${it.lens_index?.["name"]}` : ""}</p>

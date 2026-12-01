@@ -39,7 +39,7 @@ test('homepage uses managed cards from the API and hides the section when there 
   await render(<HomePage />);
   const section = host.querySelector('[data-testid="category-tiles-section"]');
   expect(section.textContent).toContain('Pilihan Customer');
-  expect(section.textContent).not.toContain('Leinz Series');
+  expect(section.textContent).not.toContain('Series');
   expect(section.querySelectorAll('a')).toHaveLength(1);
   await act(async () => root.render(null));
   homepage.home_categories=[];

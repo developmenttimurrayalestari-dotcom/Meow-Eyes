@@ -1,7 +1,8 @@
+import {AdminModalBackdrop} from "./AdminDialog";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { toast } from "sonner";
-import { Upload, Image as ImageIcon, X, Link as LinkIcon, Loader2 } from "lucide-react";
+import { Upload, Image as ImageIcon, Link as LinkIcon, Loader2 } from "lucide-react";
 
 /**
  * Reusable image picker used everywhere in the CMS.
@@ -134,12 +135,12 @@ const ImagePicker = ({ value, onChange, label, placeholder = "Paste URL gambarâ€
       </div>
 
       {open &&
-      <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-3 sm:p-6" onClick={() => setOpen(false)}>
+      <AdminModalBackdrop className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-3 sm:p-6">
           <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()} data-testid={`${testId}-modal`}>
             <div className="p-4 border-b border-meow-midnight/10 flex items-center justify-between">
               <p className="font-heading font-black text-lg">{"Pilih Gambar"}</p>
-              <button type="button" onClick={() => setOpen(false)} className="p-2 rounded-full hover:bg-meow-bg" aria-label={"Tutup"}>
-                <X className="h-5 w-5" />
+              <button type="button" onClick={() => setOpen(false)} disabled={uploading} className="text-sm font-semibold p-2 rounded-full hover:bg-meow-bg">
+                Batalkan
               </button>
             </div>
             <div className="px-4 pt-3 flex gap-2 border-b border-meow-midnight/10">
@@ -272,7 +273,7 @@ const ImagePicker = ({ value, onChange, label, placeholder = "Paste URL gambarâ€
             }
             </div>
           </div>
-        </div>
+        </AdminModalBackdrop>
       }
     </div>);
 

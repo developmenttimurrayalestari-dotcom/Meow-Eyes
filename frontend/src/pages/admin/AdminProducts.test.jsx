@@ -38,6 +38,22 @@ beforeEach(()=>{
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();jest.restoreAllMocks();});
 
+test('product edit preserves unsaved inputs on backdrop click and Escape until cancelled',async()=>{
+  products[0]={...products[0],description:'Original description'};
+  await mount();await click(host.querySelector('[data-testid=edit-a]'));
+  const form=host.querySelector('[data-testid=product-form]');
+  await typeInput(form.querySelector('[data-testid=pf-name]'),'Unsaved product name');
+  await typeInput(form.querySelector('[data-testid=pf-desc]'),'Unsaved description');
+  await click(form.parentElement);
+  await act(async()=>form.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
+  expect(host.querySelector('[data-testid=product-form]')).toBe(form);
+  expect(form.querySelector('[data-testid=pf-name]').value).toBe('Unsaved product name');
+  expect(form.querySelector('[data-testid=pf-desc]').value).toBe('Unsaved description');
+  expect(api.put).not.toHaveBeenCalled();expect(api.post).not.toHaveBeenCalled();
+  await click(form.querySelector('[data-testid=pf-cancel]'));
+  expect(host.querySelector('[data-testid=product-form]')).toBeNull();
+});
+
 test('create includes a nonnegative sales adjustment and shows the customer total',async()=>{
   await mount();await click(host.querySelector('[data-testid=new-product-btn]'));
   const input=host.querySelector('[data-testid=pf-sold-adjustment]');
@@ -80,7 +96,22 @@ test('inactive variants are identified and can be activated without changing the
   await click(host.querySelector('[data-testid="pf-variant-active-3"]'));
   expect(host.querySelector('[data-testid="pf-variant-count"]').textContent).toBe('(4 total, 4 aktif)');
   await act(async()=>host.querySelector('[data-testid="product-form"]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
-  expect(api.put).toHaveBeenCalledWith('/admin/products/a',expect.objectContaining({variants:products[0].variants.map(v=>({...v,is_active:true}))}));
+  expect(api.put).toHaveBeenCalledWith('/admin/products/a',expect.objectContaining({variants:products[0].variants.map(v=>{const next={...v,is_active:true};delete next.size;return next;})}));
+});
+
+test('new variants do not contain sizes and legacy sizes are removed from edited product payloads',async()=>{
+  products[0]={...products[0],description:'Description',variants:[{id:'old',sku:'SKU-M',color:'Silver',size:'M',stock:10,is_active:true}]};
+  await mount();await click(host.querySelector('[data-testid=edit-a]'));
+  expect(host.querySelector('[placeholder=Size]')).toBeNull();expect(host.querySelector('[data-testid=product-form]').textContent).not.toContain('Ukuran varian');
+  await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(api.put.mock.calls[0][1].variants[0]).toEqual({id:'old',sku:'SKU-M',color:'Silver',stock:10,is_active:true});
+  await click(host.querySelector('[data-testid=new-product-btn]'));
+  await typeInput(host.querySelector('[data-testid=pf-name]'),'New frame');await typeInput(host.querySelector('[data-testid=pf-desc]'),'Description');
+  await click(host.querySelector('[data-testid=pf-add-variant]'));
+  api.post.mockResolvedValue({data:{ok:true}});
+  await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  const variants=api.post.mock.calls.find(([url])=>url==='/admin/products')[1].variants;
+  expect(variants).toHaveLength(2);for(const variant of variants)expect(variant).not.toHaveProperty('size');
 });
 
 test('saving other product changes preserves inactive variants and new variants start active',async()=>{

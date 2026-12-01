@@ -1,3 +1,4 @@
+import {AdminModalBackdrop} from "../../components/AdminDialog";
 import FormField from "../../components/FormField";
 import React, { useEffect, useState } from "react";
 import { api, apiError, formatIDR } from "../../lib/api";
@@ -73,7 +74,7 @@ export const AdminVouchers = () => {
       </div>
 
       {show && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={() => setShow(false)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto space-y-3" data-testid="voucher-form">
             <h3 className="font-heading font-extrabold text-xl">{editingId ? 'Edit Voucher' : 'Voucher Baru'}</h3>
             <label className="block text-sm">Sasaran voucher<select aria-label="Sasaran voucher" value={form.audience} onChange={e => setForm({ ...form, audience: e.target.value })} className="block w-full mt-1 p-2 rounded-xl bg-meow-bg"><option value="general">Umum</option><option value="new_member">Member Baru (Email Verified, Transaksi Pertama, 1×)</option><option value="referral">Penerima Reward Referral</option></select></label>
@@ -94,7 +95,7 @@ export const AdminVouchers = () => {
               <button type="submit" className="btn-primary flex-1" data-testid="v-save">Simpan</button>
             </div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );
@@ -144,7 +145,7 @@ export const AdminRoulette = () => {
         </table>
       </div>
       {show && (
-        <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4" onClick={() => setShow(false)}>
+        <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4">
           <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-3 max-h-[90dvh] overflow-y-auto" data-testid="reward-form">
             <h3 className="font-heading font-extrabold text-xl">Reward Baru</h3>
             <FormField label="Nama hadiah"><input required placeholder="Label" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
@@ -160,7 +161,7 @@ export const AdminRoulette = () => {
             <FormField label="Warna hadiah (HEX)" hint="Contoh: #FF6363."><input placeholder="Color hex" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
             <div className="flex gap-2"><button type="button" onClick={() => setShow(false)} className="btn-secondary flex-1">Batal</button><button type="submit" className="btn-primary flex-1">Simpan</button></div>
           </form>
-        </div>
+        </AdminModalBackdrop>
       )}
     </div>
   );

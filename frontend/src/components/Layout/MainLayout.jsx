@@ -66,7 +66,7 @@ const MainLayout = ({ children }) => {
                   data-testid="search-input"
                   value={searchQ}
                   onChange={(e) => setSearchQ(e.target.value)}
-                  placeholder={"Cari frame Leinz, Cat Eye, Lensa Blue Cut..."}
+                  placeholder={"Cari frame, Cat Eye, Lensa Blue Cut..."}
                   className="bg-transparent w-full outline-none text-sm placeholder:text-meow-gray" />
               </FormField>
               {searchQ &&

@@ -15,7 +15,7 @@
       "https://images.unsplash.com/photo-1581290447921-b54aaca33ac2?crop=entropy&cs=srgb&fm=jpg&w=900"
     ],
     "frame_subs_data": [
-      "Leinz",
+      "Frame",
       "Cat Eye",
       "Round",
       "Square",
@@ -60,10 +60,10 @@
     ],
     "products_data": [
       [
-        "Leinz Aero Pria",
+        "Aero Pria",
         "frame",
-        "Leinz",
-        "Leinz",
+        "Frame",
+        "",
         "Pria",
         850000,
         720000,
@@ -75,22 +75,20 @@
           {
             "color": "Hitam",
             "color_hex": "#0B192C",
-            "size": "M",
             "sku": "LE-AER-PR-BLK"
           },
           {
             "color": "Cokelat",
             "color_hex": "#7B4F2D",
-            "size": "M",
             "sku": "LE-AER-PR-BRN"
           }
         ]
       ],
       [
-        "Leinz Urban Pria",
+        "Urban Pria",
         "frame",
-        "Leinz",
-        "Leinz",
+        "Frame",
+        "",
         "Pria",
         950000,
         null,
@@ -101,16 +99,15 @@
           {
             "color": "Silver",
             "color_hex": "#9CA3AF",
-            "size": "L",
             "sku": "LE-URB-PR-SLV"
           }
         ]
       ],
       [
-        "Leinz Petite Cat Eye",
+        "Petite Cat Eye",
         "frame",
-        "Leinz",
-        "Leinz",
+        "Frame",
+        "",
         "Wanita",
         880000,
         790000,
@@ -121,22 +118,20 @@
           {
             "color": "Pink Soft",
             "color_hex": "#FFB5C5",
-            "size": "S",
             "sku": "LE-PET-WN-PNK"
           },
           {
             "color": "Bening",
             "color_hex": "#F0F0F0",
-            "size": "S",
             "sku": "LE-PET-WN-CLR"
           }
         ]
       ],
       [
-        "Leinz Bloom Wanita",
+        "Bloom Wanita",
         "frame",
-        "Leinz",
-        "Leinz",
+        "Frame",
+        "",
         "Wanita",
         750000,
         null,
@@ -145,16 +140,15 @@
           {
             "color": "Tortoise",
             "color_hex": "#8B5A2B",
-            "size": "M",
             "sku": "LE-BLM-WN-TRT"
           }
         ]
       ],
       [
-        "Leinz Mini Anak",
+        "Mini Anak",
         "frame",
-        "Leinz",
-        "Leinz",
+        "Frame",
+        "",
         "Anak-anak",
         480000,
         380000,
@@ -165,13 +159,11 @@
           {
             "color": "Biru",
             "color_hex": "#3B82F6",
-            "size": "XS",
             "sku": "LE-MIN-AN-BLU"
           },
           {
             "color": "Merah",
             "color_hex": "#EF4444",
-            "size": "XS",
             "sku": "LE-MIN-AN-RED"
           }
         ]
@@ -192,13 +184,11 @@
           {
             "color": "Coral",
             "color_hex": "#FF6B6B",
-            "size": "M",
             "sku": "CT-DIV-WN-COR"
           },
           {
             "color": "Hitam Glam",
             "color_hex": "#0B192C",
-            "size": "M",
             "sku": "CT-DIV-WN-BLK"
           }
         ]
@@ -216,7 +206,6 @@
           {
             "color": "Putih Mutiara",
             "color_hex": "#F5F5DC",
-            "size": "S",
             "sku": "MO-SWT-WN-WHT"
           }
         ]
@@ -236,13 +225,11 @@
           {
             "color": "Gold",
             "color_hex": "#FCA311",
-            "size": "M",
             "sku": "MO-VTG-PR-GLD"
           },
           {
             "color": "Black Matte",
             "color_hex": "#1F2937",
-            "size": "M",
             "sku": "MO-VTG-PR-BMT"
           }
         ]
@@ -260,7 +247,6 @@
           {
             "color": "Beige",
             "color_hex": "#D6BFA0",
-            "size": "S",
             "sku": "KC-LOL-WN-BEG"
           }
         ]
@@ -280,13 +266,11 @@
           {
             "color": "Black",
             "color_hex": "#0B192C",
-            "size": "M",
             "sku": "ES-QUD-UN-BLK"
           },
           {
             "color": "Blue Crystal",
             "color_hex": "#1E3A8A",
-            "size": "M",
             "sku": "ES-QUD-UN-BLC"
           }
         ]
@@ -306,7 +290,6 @@
           {
             "color": "Honey",
             "color_hex": "#E0A85A",
-            "size": "L",
             "sku": "CT-AUR-WN-HNY"
           }
         ]
@@ -324,7 +307,6 @@
           {
             "color": "Silver",
             "color_hex": "#A0A0A0",
-            "size": "M",
             "sku": "ES-AIR-PR-SLV"
           }
         ]
@@ -344,13 +326,11 @@
           {
             "color": "Hitam Sport",
             "color_hex": "#000000",
-            "size": "L",
             "sku": "PL-TRL-PR-BLK"
           },
           {
             "color": "Hijau Neon",
             "color_hex": "#22C55E",
-            "size": "L",
             "sku": "PL-TRL-PR-GRN"
           }
         ]
@@ -370,7 +350,6 @@
           {
             "color": "Kuning",
             "color_hex": "#FCA311",
-            "size": "XS",
             "sku": "KC-CBY-AN-YLW"
           }
         ]
@@ -435,10 +414,10 @@
         ]
       ],
       [
-        "Paket Hemat Leinz + Blue Cut",
+        "Paket Hemat + Blue Cut",
         "package",
         "Paket Hemat",
-        "Leinz",
+        "",
         "Unisex",
         1100000,
         950000,
@@ -851,7 +830,7 @@
         "about",
         "Tentang Meow Eyes",
         "tentang-meow-eyes",
-        "<h2>Tentang Meow Eyes 🐱👓</h2>\n<p>Meow Eyes adalah marketplace kacamata online yang dibangun dengan kecintaan pada fashion, teknologi, dan tentu saja... kucing! Kami menyediakan frame berkualitas premium dari Leinz, Catlux, MeowOptik, PurrLens, dan brand pilihan lainnya.</p>\n<p>Misi kami: bikin setiap orang bisa lihat dunia dengan tatapan meow yang stylish.</p>"
+        "<h2>Tentang Meow Eyes 🐱👓</h2>\n<p>Meow Eyes adalah marketplace kacamata online yang dibangun dengan kecintaan pada fashion, teknologi, dan tentu saja... kucing! Kami menyediakan frame berkualitas premium dari Catlux, MeowOptik, PurrLens, dan brand pilihan lainnya.</p>\n<p>Misi kami: bikin setiap orang bisa lihat dunia dengan tatapan meow yang stylish.</p>"
       ]
     ],
     "banners": [
@@ -864,10 +843,10 @@
         1
       ],
       [
-        "Koleksi Leinz Pria Terbaru",
+        "Koleksi Pria Terbaru",
         "https://images.unsplash.com/photo-1525786210598-d527194d3e9a?crop=entropy&cs=srgb&fm=jpg&w=1600",
         "category",
-        "/shop-now?brand=leinz",
+        "/shop-now",
         "promo",
         2
       ],

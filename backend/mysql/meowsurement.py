@@ -304,7 +304,7 @@ async def list_frames(query: str = "", page: int = 1, page_size: int = 15, produ
                 "brand": brand.name if brand else "", "main_image": product.main_image,
                 "frame_specification": specification["specification"], "specification": specification["specification"],
                 "specification_version": specification["version"],
-                "variants": [{"id": v.id, "color": v.color, "size": v.size, "sku": v.sku,
+                "variants": [{"id": v.id, "color": v.color, "sku": v.sku,
                               "inherit_default": variant_details[v.id]["inherit_default"],
                               "specification": variant_details[v.id]["specification"],
                               "frame_specification": variant_specs[v.id], "effective_specification": variant_specs[v.id]} for v in variants]})
@@ -447,7 +447,7 @@ async def create_session(user, payload) -> dict:
             frame = {key: spec[key] for key in ("a", "b", "dbl", "ed", "symmetric")}
             frame.update(templeLength=spec["temple_length"], brand=brand.name if brand else "", model=product.name,
                          productId=product.id, variantId=variant.id, pdReference="frame_bridge", sourceVersion=version,
-                         sourceScope=scope, sourceNote=spec["source_note"] or "", color=variant.color, size=variant.size, sku=variant.sku)
+                         sourceScope=scope, sourceNote=spec["source_note"] or "", color=variant.color, sku=variant.sku)
         examination_date = payload.examination_date or today()
         if examination_date > today() or examination_date.isoformat() < profile["birth_date"]:
             reject("Tanggal pemeriksaan tidak valid")

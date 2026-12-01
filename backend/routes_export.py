@@ -70,7 +70,7 @@ async def export_inventory(admin: User = Depends(current_admin)):
             for variant in product["variants"] or [None]:
                 rows.append([len(rows) + 1, variant["sku"] if variant else product["sku"], product["name"],
                     product["product_type"], brands.get(product["brand_id"], ""),
-                    " / ".join(x for x in (variant.get("color"), variant.get("size"), variant.get("lens_type")) if x) or "-" if variant else "-",
+                    " / ".join(x for x in (variant.get("color"), variant.get("lens_type")) if x) or "-" if variant else "-",
                     variant["stock"] - variant["reserved"] if variant else 0, variant["reserved"] if variant else 0,
                     product["sold_count"], product["min_stock_alert"],
                     "Aktif" if product["is_active"] and (variant is None or variant["is_active"]) else "Nonaktif"])

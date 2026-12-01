@@ -50,7 +50,8 @@ def test_duplicate_copies_catalog_and_remaps_variants_specs_and_try_on():
             for before, after in zip(original['variants'], copy['variants']):
                 assert after['id'] != before['id'] and after['sku'] != before['sku']
                 assert after['product_id'] == copy['id'] and after['stock'] == after['reserved'] == 0
-                for field in ('color', 'color_hex', 'size', 'lens_type', 'price_override', 'is_active', 'sort_order'):
+                assert 'size' not in before and 'size' not in after
+                for field in ('color', 'color_hex', 'lens_type', 'price_override', 'is_active', 'sort_order'):
                     assert after[field] == before[field], field
             async with factory() as s:
                 root = await s.get(m.ProductFrameSpecification, copy['id'])

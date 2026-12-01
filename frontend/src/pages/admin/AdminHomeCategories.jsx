@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import FormField from '../../components/FormField';
 import ImagePicker from '../../components/ImagePicker';
 import HomeCategoryCard from '../../components/HomeCategoryCard';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../components/AdminDialog';
 import { toast } from 'sonner';
 import IconPicker from '../../components/IconPicker';
 

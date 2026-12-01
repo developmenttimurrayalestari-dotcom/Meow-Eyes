@@ -66,12 +66,12 @@ test('brand uses a separate single choice and preserves product category tags', 
   let latest;
   function Form() {
     const [form,setForm]=useState({...product,brand_id:'old'}); latest=form;
-    return <ProductMasterFields categories={categories} brands={[{id:'old',name:'Brand lama',is_active:false},{id:'new',name:'Leinz',is_active:true}]} form={form} onChange={setForm} />;
+    return <ProductMasterFields categories={categories} brands={[{id:'old',name:'Brand lama',is_active:false},{id:'new',name:'Contoh Brand',is_active:true}]} form={form} onChange={setForm} />;
   }
   await mount(<Form />);
   const brand=host.querySelector('[data-testid="product-master-brand"]');
   expect(brand.querySelector('input:checked').closest('label').textContent).toContain('Brand lama');
-  await click([...brand.querySelectorAll('label')].find(node=>node.textContent==='Leinz').querySelector('input'));
+  await click([...brand.querySelectorAll('label')].find(node=>node.textContent==='Contoh Brand').querySelector('input'));
   expect(latest.brand_id).toBe('new'); expect(latest.category_ids).toEqual(product.category_ids);
   expect(brand.querySelectorAll('input:checked')).toHaveLength(1);
   expect(brand.textContent).not.toContain('Brand lama');
@@ -80,20 +80,20 @@ test('brand uses a separate single choice and preserves product category tags', 
 });
 
 test('Brand tab manages existing brand records using brand endpoints', async () => {
-  api.get.mockImplementation(url=>Promise.resolve({data:url==='/admin/brands'?{brands:[{id:'brand',name:'Leinz',slug:'leinz',is_active:true}]}:{categories}}));
+  api.get.mockImplementation(url=>Promise.resolve({data:url==='/admin/brands'?{brands:[{id:'brand',name:'Contoh Brand',slug:'contoh-brand',is_active:true}]}:{categories}}));
   jest.spyOn(window,'confirm').mockReturnValue(true);
   await mount(<AdminCategories />);
   await click([...host.querySelectorAll('[role="tab"]')].find(node=>node.textContent==='Brand'));
-  expect(host.querySelector('table').textContent).toContain('Leinz');
-  await click(host.querySelector('[aria-label="Edit Leinz"]'));
-  await type(host.querySelector('[role="dialog"] input'),'Leinz premium');
+  expect(host.querySelector('table').textContent).toContain('Contoh Brand');
+  await click(host.querySelector('[aria-label="Edit Contoh Brand"]'));
+  await type(host.querySelector('[role="dialog"] input'),'Contoh Brand premium');
   await submit(host.querySelector('form'));
-  expect(api.put).toHaveBeenCalledWith('/admin/brands/brand',{name:'Leinz premium',slug:'leinz',is_active:true});
+  expect(api.put).toHaveBeenCalledWith('/admin/brands/brand',{name:'Contoh Brand premium',slug:'contoh-brand',is_active:true});
   await click([...host.querySelectorAll('button')].find(node=>node.textContent.includes('Tambah Brand')));
   await type(host.querySelector('[role="dialog"] input'),'Brand baru');
   await submit(host.querySelector('form'));
   expect(api.post).toHaveBeenCalledWith('/admin/brands',{name:'Brand baru',is_active:true});
-  await click(host.querySelector('[aria-label="Hapus Leinz"]'));
+  await click(host.querySelector('[aria-label="Hapus Contoh Brand"]'));
   expect(api.delete).toHaveBeenCalledWith('/admin/brands/brand');
 });
 

@@ -1,4 +1,4 @@
-"""Explicit development-only SQL seed preserving the original demo fixtures.
+"""Explicit development-only SQL seed using the reviewed demo fixtures.
 
 No import-time writes. A seed marker prevents repeating the demo fixtures. Core seed
 requires an empty business database; content-only seed requires empty content
@@ -100,7 +100,7 @@ def build_demo_documents(*, include_core: bool = True, include_content: bool = T
         lens_ids = {name: category(name, lens, "lens", order=i) for i, (name, _) in enumerate(core["lens_subs"])}
         package_ids = {name: category(name, package, "package", order=i) for i, name in enumerate(["Paket Hemat", "Paket Premium", "Paket Anak"])}
         brand_ids = {}
-        for name in ["Leinz", "MeowOptik", "PurrLens", "Catlux", "Kittycraft", "EssenseEye"]:
+        for name in ["MeowOptik", "PurrLens", "Catlux", "Kittycraft", "EssenseEye"]:
             slug = slugify(name)
             brand_ids[name] = demo_id("brand", slug)
             dump("brands", DTO.Brand, id=brand_ids[name], name=name, slug=slug, description=f"Premium brand {name}")
@@ -116,7 +116,7 @@ def build_demo_documents(*, include_core: bool = True, include_content: bool = T
                  sku="DEMO-" + hashlib.sha256(slug.encode()).hexdigest()[:20].upper(),
                  description=f"{name} — frame berkualitas premium dari Meow Eyes. Ringan, nyaman, dan stylish untuk dipakai sehari-hari.",
                  spec={"Material": "Acetate", "Origin": "Italy" if kind == "frame" else "Japan", "Garansi": "12 bulan", "Wajah": "Oval, Bulat, Persegi"},
-                 product_type=kind, category_ids=categories, primary_category_id=categories[-1], brand_id=brand_ids[brand],
+                 product_type=kind, category_ids=categories, primary_category_id=categories[-1], brand_id=brand_ids.get(brand),
                  segments=[segment], price=price, discount_price=discount, flash_sale_price=int(price * .65) if "flashsale" in badges else None,
                  weight_gram=120, dimension="140 x 50 x 145 mm", main_image=images[i % len(images)],
                  gallery=[images[(i + j) % len(images)] for j in range(3)], variants=variant_models, badges=badges,
@@ -146,7 +146,7 @@ def build_demo_documents(*, include_core: bool = True, include_content: bool = T
                 "image": f"https://images.unsplash.com/photo-{photo}?crop=entropy&cs=srgb&fm=jpg&w=800", "max_points": 50, "is_active": True, "created_at": stamp})
         docs["cms_banners"].extend([
             {"id": demo_id("legacy_banner", "cat-eye"), "title": "Diskon Hingga 50% — Cat Eye Edition", "image": "https://images.unsplash.com/photo-1670739368045-7f09844fc862?crop=entropy&cs=srgb&fm=jpg&w=1600", "link": "/products?badge=flashsale", "position": "hero", "is_active": True, "created_at": stamp},
-            {"id": demo_id("legacy_banner", "leinz"), "title": "Koleksi Leinz Pria Terbaru", "image": "https://images.unsplash.com/photo-1525786210598-d527194d3e9a?crop=entropy&cs=srgb&fm=jpg&w=1600", "link": "/category/leinz-pria", "position": "promo", "is_active": True, "created_at": stamp},
+            {"id": demo_id("legacy_banner", "frames-men"), "title": "Koleksi Pria Terbaru", "image": "https://images.unsplash.com/photo-1525786210598-d527194d3e9a?crop=entropy&cs=srgb&fm=jpg&w=1600", "link": "/shop-now", "position": "promo", "is_active": True, "created_at": stamp},
         ])
     if include_content:
         for i, (name, index, description, thickness, power_range, price) in enumerate(content["base"]):

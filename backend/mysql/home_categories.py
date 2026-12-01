@@ -13,7 +13,7 @@ DEFAULTS = [
     dict(id='home-frame', title='Frame', description='Stylish & premium', link_url='/category/frame', icon='frame', theme='coral', sort_order=0, is_active=True, background_image=''),
     dict(id='home-lens', title='Lensa', description='Blue Cut, Photochromic', link_url='/category/lensa', icon='lens', theme='amber', sort_order=1, is_active=True, background_image=''),
     dict(id='home-package', title='Paket Hemat', description='Frame + Lensa', link_url='/category/paket-frame-lensa', icon='package', theme='mint', sort_order=2, is_active=True, background_image=''),
-    dict(id='home-leinz', title='Leinz Series', description='Best of 2026', link_url='/category/leinz', icon='sparkles', theme='midnight', sort_order=3, is_active=True, background_image=''),
+    dict(id='home-featured', title='Series', description='Best of 2026', link_url='/shop-now', icon='sparkles', theme='midnight', sort_order=3, is_active=True, background_image=''),
 ]
 
 

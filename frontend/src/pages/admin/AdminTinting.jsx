@@ -4,7 +4,7 @@ import { api, apiError, formatIDR } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import FormField from '../../components/FormField';
 import TintingSwatch, { TINTING_GROUPS } from '../../components/TintingSwatch';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/AdminDialog';
 import { toast } from 'sonner';
 
 const control='w-full rounded-xl border border-meow-midnight/10 bg-meow-bg px-3 py-2.5 text-sm';

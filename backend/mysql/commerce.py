@@ -198,7 +198,7 @@ async def copy_prescription(s: AsyncSession, source_id: str, user_id: str) -> m.
 
 
 def variant_label(variant: m.ProductVariant) -> str | None:
-    return " · ".join(x for x in (variant.color, variant.size, variant.lens_type) if x) or None
+    return " · ".join(x for x in (variant.color, variant.lens_type) if x) or None
 
 
 def base_price(product: m.Product, variant: m.ProductVariant) -> Decimal:

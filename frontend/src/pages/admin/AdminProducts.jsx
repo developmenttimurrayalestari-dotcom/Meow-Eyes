@@ -1,3 +1,4 @@
+import {AdminModalBackdrop} from "../../components/AdminDialog";
 import FormField from "../../components/FormField";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, apiError, formatIDR } from "../../lib/api";
@@ -193,7 +194,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     segments: product.segments || [],
     main_image: product.main_image,
     gallery: product.gallery || [],
-    variants: product.variants || [],
+    variants: (product.variants || []).map(variant=>{const next={...variant};delete next.size;return next;}),
     badges: product.badges || [],
     is_active: product.is_active,
     is_new_arrival: product.is_new_arrival || false,
@@ -205,7 +206,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     primary_category_id: null, category_ids: [],
     brand_id: null, segments: ["Unisex"],
     main_image: "https://images.unsplash.com/photo-1772009288423-96090d2998c7?w=900",
-    gallery: [], variants: [{ color: "Hitam", color_hex: "#0B192C", size: "M", sku: `ME-NEW-${Date.now()}`, stock: 0, is_active: true }],
+    gallery: [], variants: [{ color: "Hitam", color_hex: "#0B192C", sku: `ME-NEW-${Date.now()}`, stock: 0, is_active: true }],
     badges: [], is_active: true, is_new_arrival: false, new_arrival_until: null,
   });
 
@@ -231,14 +232,14 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     }
   };
 
-  const addVariant = () => setForm({ ...form, variants: [...form.variants, { color: "", color_hex: "#000000", size: "M", sku: `ME-${Date.now()}`, stock: 0, is_active: true }] });
+  const addVariant = () => setForm({ ...form, variants: [...form.variants, { color: "", color_hex: "#000000", sku: `ME-${Date.now()}`, stock: 0, is_active: true }] });
   const updVariant = (i, k, v) => {
     const next = [...form.variants]; next[i] = { ...next[i], [k]: v }; setForm({ ...form, variants: next });
   };
   const delVariant = (i) => setForm({ ...form, variants: form.variants.filter((_, j) => j !== i) });
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto" onClick={onClose}>
+    <AdminModalBackdrop className="fixed inset-0 bg-black/60 z-50 grid place-items-center p-4 overflow-y-auto">
       <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto space-y-3" data-testid="product-form">
         <h2 className="font-heading text-2xl font-black">{isEdit ? "Edit Produk" : "Produk Baru"}</h2>
         <div className="grid grid-cols-2 gap-2">
@@ -299,11 +300,10 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
           <p className="text-xs text-meow-gray mb-3">Hanya varian dengan pilihan Aktif di katalog yang muncul pada halaman customer. Varian nonaktif tetap disimpan untuk riwayat transaksi.</p>
           <div className="space-y-2">
             {form.variants.map((v, i) => (
-              <fieldset key={v.id || i} data-testid={`pf-variant-${i}`} className={`rounded-xl border p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs ${v.is_active === false ? 'bg-zinc-100 border-zinc-300' : ''}`}>
+              <fieldset key={v.id || i} data-testid={`pf-variant-${i}`} className={`rounded-xl border p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs ${v.is_active === false ? 'bg-zinc-100 border-zinc-300' : ''}`}>
                 <legend className="font-semibold px-1">Varian {i + 1} · {v.is_active === false ? 'Nonaktif' : 'Aktif'}</legend>
                 <FormField label="Warna varian"><input placeholder="Warna" value={v.color || ""} onChange={(e) => updVariant(i, "color", e.target.value)} className="px-2 py-1 rounded bg-meow-bg outline-none" /></FormField>
                 <FormField label="Kode warna HEX (opsional)" hint="Contoh: #000000."><input placeholder="#hex" value={v.color_hex || ""} onChange={(e) => updVariant(i, "color_hex", e.target.value)} className="px-2 py-1 rounded bg-meow-bg outline-none" /></FormField>
-                <FormField label="Ukuran varian (opsional)"><input placeholder="Size" value={v.size || ""} onChange={(e) => updVariant(i, "size", e.target.value)} className="px-2 py-1 rounded bg-meow-bg outline-none" /></FormField>
                 <FormField label="SKU varian"><input placeholder="SKU" value={v.sku} onChange={(e) => updVariant(i, "sku", e.target.value)} className="px-2 py-1 rounded bg-meow-bg outline-none" /></FormField>
                 <FormField label="Stok varian (unit)"><input type="number" placeholder="Stok" value={v.stock} onChange={(e) => updVariant(i, "stock", Number(e.target.value))} className="px-2 py-1 rounded bg-meow-bg outline-none" /></FormField>
                 <div className="flex flex-col justify-between gap-3">
@@ -325,7 +325,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
           <button type="submit" className="btn-primary flex-1" data-testid="pf-save">Simpan</button>
         </div>
       </form>
-    </div>
+    </AdminModalBackdrop>
   );
 };
 

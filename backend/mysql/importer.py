@@ -309,6 +309,8 @@ class Planner:
             self.issue(source, (prefix + key)[:128], "unknown_field", "This field has no reviewed relational mapping; it was not silently discarded.")
 
     def add(self, source: Source, table: str, values: dict, *, inherited_time: Any = None) -> TargetRow:
+        if table == 'product_variants':
+            values = {**values, 'size': None}
         result: dict[str, Any] = {}
         columns = TABLES[table].columns
         for key in values:

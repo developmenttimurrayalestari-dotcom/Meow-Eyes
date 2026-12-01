@@ -237,7 +237,6 @@ class ProductVariant(BaseModel):
     id: str = Field(default_factory=lambda: gen_id("var"))
     color: Optional[str] = None
     color_hex: Optional[str] = None
-    size: Optional[str] = None
     lens_type: Optional[str] = None
     sku: str
     stock: int = 0

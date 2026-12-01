@@ -55,7 +55,7 @@ const DefaultHeroSlide = () => {
         <br className="hidden md:block" />{"dengan "}
         <span className="text-meow-salmon">{"tatapan meow"}</span>.
     </h1>
-    <p className="mt-4 max-w-md text-meow-gray leading-relaxed">{"Ratusan frame Leinz, Cat Eye, Round, Square hingga lensa anti radiasi. Spin roulette dapat voucher, main mini games dapat poin — semua di Meow Eyes."}
+    <p className="mt-4 max-w-md text-meow-gray leading-relaxed">{"Ratusan pilihan frame Cat Eye, Round, Square hingga lensa anti radiasi. Spin roulette dapat voucher, main mini games dapat poin — semua di Meow Eyes."}
 
 
       </p>
