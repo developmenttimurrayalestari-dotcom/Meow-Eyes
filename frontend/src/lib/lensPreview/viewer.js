@@ -364,8 +364,8 @@ import LensOptics from './optics';
 
     _rebuildGeometry() {
       const profile = eye => this.options.opticalProfiles?.[eye] || this.options.opticalProfile;
-      this.mesh = makeGeometry({ ...this.options, ...this.options.prescriptions?.R, opticalProfile: profile('R'), opticalCenter: this.options.opticalCenters?.R });
-      this.leftMesh = this.options.pairMode ? makeGeometry({ ...this.options, ...this.options.prescriptions?.L, opticalProfile: profile('L'), mirrorContour: true, opticalCenter: this.options.opticalCenters?.L }) : null;
+      this.mesh = makeGeometry({ ...this.options, shapePoints: this.options.shapePointsByEye?.R || this.options.shapePoints, ...this.options.prescriptions?.R, opticalProfile: profile('R'), opticalCenter: this.options.opticalCenters?.R });
+      this.leftMesh = this.options.pairMode ? makeGeometry({ ...this.options, shapePoints: this.options.shapePointsByEye?.L || this.options.shapePoints, ...this.options.prescriptions?.L, opticalProfile: profile('L'), mirrorContour: !this.options.shapePointsByEye?.L, opticalCenter: this.options.opticalCenters?.L }) : null;
     }
 
     _bindEnvironment() {
@@ -412,7 +412,7 @@ import LensOptics from './optics';
 
     setOptions(partial = {}) {
       if (this.destroyed) return;
-      const geometryKeys = ['shapePoints', 'contourMode', 'widthMm', 'heightMm', 'sph', 'cyl', 'axis', 'prescriptions', 'index', 'centerThickness', 'pairMode', 'opticalCenters', 'opticalProfile', 'opticalProfiles'];
+      const geometryKeys = ['shapePoints', 'shapePointsByEye', 'contourMode', 'widthMm', 'heightMm', 'sph', 'cyl', 'axis', 'prescriptions', 'index', 'centerThickness', 'pairMode', 'opticalCenters', 'opticalProfile', 'opticalProfiles'];
       const rebuild = geometryKeys.some(key => Object.prototype.hasOwnProperty.call(partial, key) && partial[key] !== this.options[key]);
       this.options = { ...this.options, ...partial };
       if (partial.camera) {
@@ -496,13 +496,59 @@ import LensOptics from './optics';
         ({ originX, originY, scale } = this._frameLayout);
       }
       const project = point => {
-        const p = rotate(point.x, point.y, point.z);
+        const rigid = this.options.frameImage && this.options.frameArtwork;
+        const p = rotate(point.x + (rigid ? offsetX : 0), point.y, point.z);
         const perspective = 300 / (300 - p.z);
         // Eye positions stay separate. Rotation acts around each lens's own center.
-        return { x: originX + offsetX * scale * displayDirection + p.x * scale * perspective,
+        // A textured frame instead rotates the complete pair as one object.
+        return { x: originX + (rigid ? 0 : offsetX * scale * displayDirection) + p.x * scale * perspective,
           y: originY - p.y * scale * perspective, z: p.z, g: point.g };
       };
       return { rotate, project, scale, originX, originY };
+    }
+
+    _paintFrameImage() {
+      const image = this.options.frameImage, artwork = this.options.frameArtwork;
+      if (!image || !artwork?.openings?.R || !artwork?.openings?.L) return;
+      const ctx = this.ctx, { project } = this._transformation();
+      const left = artwork.openings.R.box, right = artwork.openings.L.box;
+      const width = this.mesh.width, height = this.mesh.height, bridge = number(this.options.bridgeMm, 18);
+      const sx = [0, left[0], left[2], right[0], right[2], artwork.width];
+      const wx = [-width - bridge / 2 - left[0] / (left[2] - left[0]) * width,
+        -width - bridge / 2, -bridge / 2, bridge / 2, width + bridge / 2,
+        width + bridge / 2 + (artwork.width - right[2]) / (right[2] - right[0]) * width];
+      const columns = [];
+      for (let i = 0; i < sx.length - 1; i++) {
+        for (let step = 0; step < 4; step++) columns.push({ x: sx[i] + (sx[i + 1] - sx[i]) * step / 4, world: wx[i] + (wx[i + 1] - wx[i]) * step / 4 });
+      }
+      columns.push({ x: artwork.width, world: wx.at(-1) });
+      const rim = this.mesh.frontRim.map(id => this.mesh.vertices[id].z);
+      const z = (Math.min(...rim) + Math.max(...rim)) / 2 + .15;
+      const vertex = (column, row) => {
+        const mix = clamp((column.x - left[2]) / Math.max(1, right[0] - left[2]), 0, 1);
+        const top = left[1] + (right[1] - left[1]) * mix;
+        const bottom = left[3] + (right[3] - left[3]) * mix;
+        const y = artwork.height * row / 10;
+        return { source: { x: column.x / artwork.width * image.naturalWidth, y: y / artwork.height * image.naturalHeight },
+          screen: project({ x: column.world, y: (.5 - (y - top) / (bottom - top)) * height, z }) };
+      };
+      const triangle = vertices => {
+        const [a,b,c] = vertices.map(v => v.source), [p,q,r] = vertices.map(v => v.screen);
+        const determinant = (b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);
+        if (Math.abs(determinant) < 1e-8) return;
+        const x1=q.x-p.x,x2=r.x-p.x,y1=q.y-p.y,y2=r.y-p.y;
+        const m11=(x1*(c.y-a.y)-x2*(b.y-a.y))/determinant;
+        const m21=(y1*(c.y-a.y)-y2*(b.y-a.y))/determinant;
+        const m12=(x2*(b.x-a.x)-x1*(c.x-a.x))/determinant;
+        const m22=(y2*(b.x-a.x)-y1*(c.x-a.x))/determinant;
+        ctx.save();ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.lineTo(r.x,r.y);ctx.closePath();ctx.clip();
+        ctx.transform(m11,m21,m12,m22,p.x-m11*a.x-m12*a.y,p.y-m21*a.x-m22*a.y);
+        ctx.drawImage(image,0,0);ctx.restore();
+      };
+      for (let x=0; x<columns.length-1; x++) for (let y=0; y<10; y++) {
+        const a=vertex(columns[x],y),b=vertex(columns[x+1],y),c=vertex(columns[x+1],y+1),d=vertex(columns[x],y+1);
+        triangle([a,b,c]);triangle([a,c,d]);
+      }
     }
 
     _path(indices, projected) {
@@ -783,13 +829,23 @@ import LensOptics from './optics';
         this._paintFramePass('far');
       }
       this._renderedEyes = [];
+      const frameInFront = this._transformation().rotate(0, 0, 1).z >= 0;
+      if (!frameInFront) this._paintFrameImage();
       eyes.forEach(eye => this._renderLens(eye, { top, middle, bottom, tinted, gradient, tintAmount }));
+      if (frameInFront) this._paintFrameImage();
       if (this.options.showFrame) {
         this._paintFramePass('near');
         this._paintFrameEyeLabels();
       }
       this._measurementAnnotations = [];
-      if (this.options.showMeasurements && this.options.pairMode) this._renderMeasurements(eyes);
+      if (this.options.showMeasurements && this.options.pairMode) {
+        if (this.options.frameImage && Math.abs(this._transformation().rotate(0, 0, 1).z) < .15) {
+          // A rigid pair overlaps in an edge-on view. Keep the silhouettes clear;
+          // the accessible numerical measurements remain below the canvas.
+          ctx.save();ctx.font='500 11px Arial, sans-serif';ctx.textAlign='center';ctx.fillStyle='#65705e';
+          ctx.fillText('Tampak samping · ukuran lensa ada di bawah',this.width/2,this.height-15);ctx.restore();
+        } else this._renderMeasurements(eyes);
+      }
     }
 
     _renderLens(eye, material) {
@@ -810,7 +866,7 @@ import LensOptics from './optics';
         minX: Math.min(...boundary.map(p => p.x)), maxX: Math.max(...boundary.map(p => p.x)),
         minY: Math.min(...boundary.map(p => p.y)), maxY: Math.max(...boundary.map(p => p.y))
       };
-      const centerX = originX + offsetX * scale * this._displayDirection();
+      const centerX = this.options.frameImage ? project({ x: 0, y: 0, z: 0 }).x : originX + offsetX * scale * this._displayDirection();
       this._renderedEyes.push({ eye: eye.eye, label: eye.label, centerX, bounds });
       // Each lens has its own shadow, so side views remain visually separate.
       ctx.save();
@@ -891,7 +947,7 @@ import LensOptics from './optics';
       ctx.strokeStyle = 'rgba(255,255,255,.69)'; ctx.lineWidth = .55; ctx.lineCap = 'round'; ctx.stroke();
 
       if (facing > .08) this._reflection(mesh, projected, rim, project, frontFacing, scale, reflectance, tintAmount);
-      if (!this.options.showFrame && eye.label && bounds.maxX >= 0 && bounds.minX <= this.width) {
+      if (!this.options.showFrame && eye.label && bounds.maxX >= 0 && bounds.minX <= this.width && !(this.options.frameImage && facing < .15)) {
         ctx.save();
         ctx.font = '600 11px Arial, sans-serif';
         ctx.textAlign = 'center';

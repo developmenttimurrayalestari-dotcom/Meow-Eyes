@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Box,RotateCcw,Rotate3D,X} from 'lucide-react';
-import {api,apiError} from '../lib/api';
+import {api,apiError,imageSrc} from '../lib/api';
 import {Dialog,DialogTrigger,DialogContent,DialogTitle,DialogDescription,DialogClose} from './ui/dialog';
 
 const mm=value=>Number.isFinite(value)?value.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
@@ -8,22 +8,30 @@ const range=(a,b)=>a===b?mm(a):`${mm(a)}–${mm(b)}`;
 
 function LensCanvas({preview}){
   const canvas=useRef(null),viewer=useRef(null);
-  const[metrics,setMetrics]=useState(null),[error,setError]=useState(''),[rotating,setRotating]=useState(false);
+  const[metrics,setMetrics]=useState(null),[error,setError]=useState(''),[rotating,setRotating]=useState(false),[frameStatus,setFrameStatus]=useState('');
   useEffect(()=>{
-    let alive=true;
-    setError('');setMetrics(null);setRotating(false);
+    let alive=true,image,timer;
+    setError('');setMetrics(null);setRotating(false);setFrameStatus('');
     import('../lib/lensPreview/viewer').then(({default:LensViewer})=>{
       if(!alive)return;
       const tint=preview.appearance;
       const options={widthMm:preview.frame.a,heightMm:preview.frame.b,bridgeMm:preview.frame.dbl,index:preview.index,
-        shapePoints:preview.frame.points,contourMode:preview.frame.contour_mode,pairMode:true,eyeLayout:'wearer',showMeasurements:true,
+        shapePoints:preview.frame.points,shapePointsByEye:preview.frame.points_by_eye,contourMode:preview.frame.contour_mode,pairMode:true,eyeLayout:preview.frame.points_by_eye?'observer':'wearer',showMeasurements:true,
         prescriptions:preview.eyes,opticalCenters:preview.optical_centers,opticalProfiles:preview.optical_profiles,
         colorHex:tint?.hex_color,midColorHex:tint?.mid_hex_color,bottomColorHex:tint?.bottom_hex_color,kind:tint?.kind,
         background:'#f8faf7',onRotationChange:value=>{if(alive)setRotating(value);}};
       const instance=new LensViewer(canvas.current,options);viewer.current=instance;
       setMetrics(instance.getThicknessMetrics());
+      const artwork=preview.frame.artwork;
+      if(artwork?.outline_available){
+        setFrameStatus('loading');image=new Image();image.crossOrigin='anonymous';
+        const failed=()=>{if(alive)setFrameStatus('error');};
+        image.onload=()=>{clearTimeout(timer);if(!alive)return;instance.setOptions({frameImage:image,frameArtwork:artwork});setFrameStatus('ready');};
+        image.onerror=()=>{clearTimeout(timer);failed();};timer=setTimeout(()=>{image.onload=null;image.onerror=null;failed();},8000);
+        image.src=imageSrc(artwork.image_url);
+      }
     }).catch(()=>{if(alive)setError('Preview 3D belum dapat ditampilkan di perangkat ini. Anda tetap dapat melanjutkan checkout.');});
-    return()=>{alive=false;viewer.current?.destroy();viewer.current=null;};
+    return()=>{alive=false;clearTimeout(timer);if(image){image.onload=null;image.onerror=null;}viewer.current?.destroy();viewer.current=null;};
   },[preview]);
   const pair=metrics?.valid?metrics.pair:null;
   return <div className="rounded-2xl overflow-hidden border bg-white">
@@ -34,6 +42,8 @@ function LensCanvas({preview}){
       <button type="button" aria-pressed={rotating} onClick={()=>viewer.current?.setAutoRotate(!rotating)} className="rounded-full border px-3 py-2 inline-flex items-center gap-1"><Rotate3D size={14}/>{rotating?'Hentikan putaran':'Putar otomatis'}</button>
       <button type="button" onClick={()=>viewer.current?.reset()} className="rounded-full border px-3 py-2 inline-flex items-center gap-1"><RotateCcw size={13}/>Reset tampilan</button>
     </div>
+    {frameStatus==='loading'&&<p role="status" className="px-3 py-2 text-xs text-meow-gray">Memuat gambar frame yang dipilih…</p>}
+    {frameStatus==='error'&&<p role="status" className="px-3 py-2 text-xs text-amber-800">Gambar frame belum dapat dimuat. Bentuk lensa dan angka resep tetap ditampilkan.</p>}
     {error?<p role="status" className="p-3 text-xs text-amber-800">{error}</p>:pair?<div className="grid sm:grid-cols-3 gap-2 bg-meow-bg p-3 text-xs" data-testid="lens-preview-thickness">
       <p>Tebal bagian tengah<br/><strong>{range(pair.centerMinMm,pair.centerMaxMm)} mm</strong></p>
       <p>Tebal bagian tepi<br/><strong>{range(pair.edgeMinMm,pair.edgeMaxMm)} mm</strong></p>
@@ -44,7 +54,7 @@ function LensCanvas({preview}){
 
 export default function CheckoutLensPreview({item}){
   const[open,setOpen]=useState(false),[preview,setPreview]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
-  const signature=JSON.stringify([item.id,item.lens_index?.id,item.tinting,item.prescription]);
+  const signature=JSON.stringify([item.id,item.product.id,item.variant_id,item.lens_index?.id,item.tinting,item.prescription]);
   useEffect(()=>{
     if(!open)return;
     const controller=new AbortController();setPreview(null);setError('');
@@ -61,15 +71,17 @@ export default function CheckoutLensPreview({item}){
         <div className="min-h-0 overflow-y-auto space-y-3 p-4 sm:p-6">
       {error?<div role="status" className="text-xs text-amber-800"><p>{error}</p><button type="button" className="underline mt-2" onClick={()=>setRetry(value=>value+1)}>Coba preview lagi</button></div>:!preview?<p role="status" className="text-sm text-meow-gray">Menyiapkan preview lensa…</p>:<>
         <div className={`rounded-xl p-3 text-xs ${preview.mode==='plano'?'bg-amber-50 text-amber-900':'bg-teal-50 text-teal-900'}`}>
-          <p className="font-bold">{preview.mode==='plano'?'Ilustrasi umum · Tanpa minus/plus (0.00)':'Perkiraan berdasarkan resep Anda'}</p><p className="mt-1">{preview.mode==='plano'?'Contoh memakai ukuran minus/plus dan silinder 0.00. Tampilan ini bukan hasil perhitungan resep pesanan Anda.':'Perkiraan bentuk dan ketebalan lensa berdasarkan angka resep yang tersimpan.'}</p>
+          <p className="font-bold">{preview.mode==='plano'?'Ilustrasi umum · Tanpa minus/plus (0.00)':preview.mode==='unavailable'?'Angka resep Anda · Preview belum dapat dihitung':'Perkiraan berdasarkan resep Anda'}</p><p className="mt-1">{preview.mode==='plano'?'Contoh memakai ukuran minus/plus dan silinder 0.00. Tampilan ini bukan hasil perhitungan resep pesanan Anda.':preview.mode==='unavailable'?'Ukuran resep tetap ditampilkan sesuai yang tersimpan. Tidak diganti menjadi 0.00.':'Perkiraan bentuk dan ketebalan lensa berdasarkan angka resep yang tersimpan.'}</p>
+          {preview.notices?.length>0&&<ul className="mt-2 list-disc pl-4 space-y-1">{preview.notices.map(notice=><li key={notice}>{notice}</li>)}</ul>}
         </div>
         <div className="flex flex-wrap gap-3 text-xs font-semibold"><span>Pilihan bahan {preview.index}</span><span>Lebar lensa {mm(preview.frame.a)} mm</span><span>Tinggi lensa {mm(preview.frame.b)} mm</span><span>Jarak antarlensa {mm(preview.frame.dbl)} mm</span></div>
-        <LensCanvas preview={preview}/>
+        {preview.simulation_available!==false&&<LensCanvas preview={preview}/>}
+        {preview.frame.artwork&&(!preview.frame.artwork.outline_available||preview.simulation_available===false)&&<div className="rounded-xl border p-3 text-xs"><p className="font-semibold mb-2">Frame yang dipilih</p><img src={imageSrc(preview.frame.artwork.image_url)} alt={`Frame ${item.product.name}`} className="mx-auto h-36 max-w-full object-contain"/>{!preview.frame.artwork.outline_available&&<p className="mt-2 text-meow-gray">Batas lensa pada gambar belum dapat dibaca; bentuk 3D masih berupa ilustrasi.</p>}</div>}
         <p className="text-[11px] text-meow-gray">Semua ukuran dalam milimeter (mm). Ketebalan akhir mengikuti pemeriksaan resep dan proses pembuatan lensa di toko.</p>
-        <div className="grid sm:grid-cols-2 gap-2 text-xs conveythis-no-translate notranslate" translate="no">{[['R','Mata kanan'],['L','Mata kiri']].map(([eye,label])=><p key={eye}><strong>{label}</strong> · Minus/plus {mm(preview.eyes[eye].sph)} · Silinder {mm(preview.eyes[eye].cyl)} · Arah silinder {preview.eyes[eye].axis}°</p>)}</div>
+        <div className="grid sm:grid-cols-2 gap-2 text-xs conveythis-no-translate notranslate" translate="no">{[['R','Mata kanan'],['L','Mata kiri']].map(([eye,label])=><p key={eye}><strong>{label}</strong> · Minus/plus {mm(preview.eyes[eye].sph)} · Silinder {mm(preview.eyes[eye].cyl)} · Arah silinder {Number.isFinite(preview.eyes[eye].axis)?`${preview.eyes[eye].axis}°`:'—'}{preview.eyes[eye].add>0&&` · Tambahan untuk baca dekat ${mm(preview.eyes[eye].add)}`}</p>)}</div>
         <details className="text-xs text-meow-gray"><summary className="cursor-pointer font-semibold">Cara membaca preview ini</summary><div className="space-y-1 mt-2">
           <p>Tebal bagian tengah adalah ketebalan lensa di depan pusat mata. Tebal bagian tepi adalah ketebalan di pinggir lensa. Bagian paling tebal menunjukkan ketebalan terbesar pada pasangan lensa ini.</p>
-          <p>{preview.frame.actual_dimensions?'Lebar, tinggi, dan jarak antarlensa mengikuti ukuran frame yang tersimpan.':'Ukuran frame masih memakai contoh: lebar lensa 52 mm, tinggi lensa 38 mm, dan jarak antarlensa 18 mm.'} Bentuk lensa merupakan ilustrasi.</p>
+          <p>{preview.frame.actual_dimensions?'Lebar, tinggi, dan jarak antarlensa mengikuti ukuran frame yang tersimpan.':preview.frame.dimension_source==='image_ratio'?'Ukuran diperkirakan dari perbandingan pada gambar frame, dengan asumsi lebar lensa 52 mm.':'Ukuran frame masih memakai contoh: lebar lensa 52 mm, tinggi lensa 38 mm, dan jarak antarlensa 18 mm.'} {preview.frame.artwork?.outline_available?'Bentuk mengikuti batas lensa pada gambar Virtual Try-On varian yang dipilih. Rangka ditampilkan dari gambar 2D; ketebalan rangka belum dimodelkan.':'Bentuk lensa merupakan ilustrasi.'}</p>
           <p>{preview.pd_source==='per_eye'?'Posisi lensa mengikuti jarak masing-masing mata ke tengah hidung pada resep.':preview.pd_source==='split_total'?'Jarak antara kedua mata pada resep dibagi rata untuk menentukan posisi lensa kanan dan kiri.':'Posisi pusat mata diperkirakan berada di tengah masing-masing lensa.'} Ketinggian pusat mata diperkirakan berada di tengah lensa.</p>
           <p>Angka bahan lensa, misalnya 1.67, menunjukkan jenis bahan yang dipilih. Minus/plus, silinder, dan arah silinder mengikuti angka resep yang digunakan dalam preview ini.</p>
           <p>Gambar dan ketebalan merupakan perkiraan komputer, belum dibandingkan dengan hasil pembuatan lensa di laboratorium. Lensa untuk beberapa jarak pandang, seperti lensa progresif atau bifokal, serta lensa prisma belum dapat dihitung oleh preview ini.</p>

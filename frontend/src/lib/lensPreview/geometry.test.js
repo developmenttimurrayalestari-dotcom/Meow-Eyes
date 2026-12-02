@@ -30,3 +30,13 @@ test('plus cylinder transposition preserves the optical surface',()=>{
   expect(plus.valid).toBe(true);expect(minus.valid).toBe(true);
   expect(plus.metrics.maxMm).toBeCloseTo(minus.metrics.maxMm,8);
 });
+
+test('each eye uses its own traced frame aperture rather than mirroring one generic outline',()=>{
+  const viewer=Object.create(LensViewer.prototype);
+  const shapePointsByEye={R:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]],L:[[-.5,0],[0,-.5],[.5,0],[0,.5]]};
+  viewer.options={widthMm:52,heightMm:38,index:1.67,pairMode:true,contourMode:'vector',shapePointsByEye,prescriptions:{R:{sph:-2,cyl:0,axis:0},L:{sph:-2,cyl:0,axis:0}}};
+  viewer._rebuildGeometry();
+  expect(viewer.getThicknessMetrics().valid).toBe(true);
+  expect(viewer.mesh.contour).not.toEqual(viewer.leftMesh.contour);
+  expect(viewer.getThicknessMetrics().eyes.R.maxMm).not.toBeCloseTo(viewer.getThicknessMetrics().eyes.L.maxMm,2);
+});

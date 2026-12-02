@@ -1657,8 +1657,9 @@ kecil; bagian judul dan tombol penutup tetap terlihat. Customer dapat menggeser 
 memilih tampilan depan/samping/perspektif, melakukan zoom, atau mengaktifkan
 putaran otomatis. Preview menunjukkan lebar lensa, tinggi lensa, jarak
 antarlensa, tebal bagian tengah, tebal bagian tepi, dan bagian paling tebal
-untuk pasangan kanan/kiri. Warna mengikuti tinting
-yang dipilih. Pembelian frame tanpa lensa tidak menampilkan preview ini.
+untuk pasangan kanan/kiri. Warna mengikuti tinting yang dipilih. Gambar rangka
+dan bentuk kedua lensa dapat mengikuti aset Virtual Try-On pada produk/varian
+tersebut. Pembelian frame tanpa lensa tidak menampilkan preview ini.
 
 Nama, kode SKU, merek, deskripsi internal simulator, dan nama internal produk
 lensa hanya tersedia pada endpoint/admin yang berizin. Checkout, keranjang,
@@ -1674,8 +1675,11 @@ perubahan label customer tidak menulis ulang riwayat pesanan.
    simulator (internal)**. Daftar hanya menawarkan SKU aktif dengan indeks
    yang sesuai. Pastikan sendiri perlakuan lensa/serinya sesuai produk jual.
 3. Pilih **Single vision — estimasi dari resep angka** untuk lensa single
-   vision. Desain progresif, bifokal, dan desain khusus menggunakan **Ilustrasi
-   umum (plano 0.00)**. Simpan perubahan. Harga tetap berasal dari katalog Meow
+   vision. Desain progresif, bifokal, dan desain khusus menggunakan pilihan
+   model ilustrasi. Jika angka resep tersedia tetapi desain tidak didukung,
+   customer tetap melihat angka aslinya dengan penjelasan bahwa ketebalan
+   belum dapat dihitung, tanpa mengubah resep menjadi plano.
+   Simpan perubahan. Harga tetap berasal dari katalog Meow
    Eyes, bukan harga sumber simulator.
 4. Isi dan aktifkan spesifikasi frame pada tombol ukuran di menu **Produk**,
    termasuk untuk produk Paket: lebar A, tinggi B, dan DBL dalam mm. ED tetap
@@ -1690,21 +1694,27 @@ baru, migrasi Alembic, atau penyalinan data master simulator ke database toko.
 
 **Resep angka dan ilustrasi plano:**
 
-- Estimasi resep membutuhkan SPH kedua mata, AXIS saat CYL tidak nol, geometri
-  frame aktif yang valid, pemetaan single vision, serta blank/rentang kekuatan
-  SKU dan bahan yang mendukung ukuran pesanan. Kedua mata dihitung terpisah.
-  CYL plus ditransposisi untuk pencocokan rentang sumber; angka tampilan tetap
-  mengikuti resep tersimpan. ADD selain nol tidak dimodelkan.
+- Perkiraan dasar memakai SPH kedua mata dan AXIS saat CYL tidak nol. Angka
+  resep tidak diubah menjadi 0.00 ketika pemetaan SKU, spesifikasi frame, atau
+  data bahan belum tersedia. Customer mendapat keterangan asumsi ukuran dan
+  penggunaan model dasar. Profil bahan khusus digunakan ketika SKU single
+  vision beserta blank/rentang kekuatannya mendukung ukuran pesanan.
+  Kedua mata dihitung terpisah; CYL plus ditransposisi untuk pencocokan rentang
+  sumber. Resep dengan ADD selain nol, angka di luar batas model, atau AXIS
+  yang belum lengkap tetap menampilkan angka tersimpan, tetapi tidak
+  menampilkan perhitungan ketebalan atau contoh plano yang menyesatkan.
 - Resep berupa foto/catatan tanpa angka menampilkan **Ilustrasi umum · Tanpa
   minus/plus (0.00)** dengan penjelasan bahwa contoh memakai minus/plus dan
   silinder 0.00, serta ketebalan tersebut bukan hasil resep pesanan.
-  Tidak dilakukan OCR atau menebak angka dari foto. Pemetaan/ukuran yang belum
-  lengkap, model khusus, parameter di luar rentang, atau sumber tidak tersedia
-  juga menggunakan ilustrasi plano. Ukuran contoh saat belum tersedia adalah
-  A 52, B 38, DBL 18 mm; penggunaan ukuran contoh dijelaskan pada preview.
+  Tidak dilakukan OCR atau menebak angka dari foto. Contoh plano hanya dipakai
+  ketika angka resep belum ada. Ukuran contoh saat belum tersedia adalah
+  A 52, B 38, DBL 18 mm. Jika batas lensa dapat dibaca dari gambar VTO, tinggi
+  dan jarak antarlensa mengikuti perbandingan gambar dengan asumsi lebar
+  lensa 52 mm. Penggunaan ukuran perkiraan dijelaskan pada preview.
 - PD per mata digunakan jika tersedia; PD total dibagi rata, dan pusat lensa
   diasumsikan di tengah bila PD belum ada. Tinggi pusat lensa diasumsikan di
-  tengah frame. Kontur frame tetap merupakan ilustrasi bentuk.
+  tengah frame. Tanpa kontur VTO yang terbaca, bentuk memakai kontur kategori
+  simulator atau ilustrasi umum.
 - Model permukaan sferis/torik diadaptasi dari source simulator yang diberikan.
   Model ini belum diverifikasi terhadap produksi laboratorium. Batas ketebalan
   bawaan 1,50 mm dan kurva bawaan 4 D digunakan apabila profil optik sumber
@@ -1782,3 +1792,43 @@ produksi serta app-shell offline berhasil. Pemeriksaan browser pada desktop
 diklik, isi mobile dapat digulir, tombol **Tutup** tetap terlihat, serta fokus
 kembali ke tombol pembuka setelah modal ditutup. Renderer asli menggunakan
 API contoh tanpa mengakses pesanan atau pembayaran customer.
+
+**Pembaruan resep dan gambar frame VTO:**
+
+Tautan **Ubah lensa, resep, atau tinting** pada checkout membuka konfigurasi
+baris produk. Setelah disimpan dan kembali ke checkout, tombol preview membaca
+ulang resep baris tersebut dari server. Respons preview memakai
+`Cache-Control: private, no-store`; cache katalog simulator tidak menyimpan
+resep customer. Varian juga menjadi bagian pemicu pembaruan preview.
+Pemetaan bahan/ukuran yang belum lengkap tidak lagi mengganti resep menjadi
+plano. Mode `prescription` dapat memakai `estimation: basic` dengan asumsi yang
+dijelaskan; mode `unavailable` menyimpan angka untuk tampilan tanpa menghitung
+desain yang tidak didukung.
+
+Backend memilih aset gambar VTO **published** milik varian aktif yang sesuai,
+kemudian aset umum produk jika tidak ada yang sesuai. Aset varian lain,
+draft/archived, atau file privat tidak dipakai. PNG/WebP transparan yang
+terdaftar sebagai upload publik dibaca secara lokal: dua lubang lensanya
+ditelusuri menjadi kontur kanan/kiri yang terpisah. Analisis dibatasi 8 MB,
+20 megapiksel, dan sisi sampel 640 piksel; hasilnya di-cache berdasarkan path,
+waktu perubahan, dan ukuran file. File asli tidak diubah. Tidak ada pengambilan
+URL arbitrer oleh server. URL eksternal atau gambar tanpa lubang transparan
+dapat ditampilkan sebagai gambar frame, dengan penjelasan bahwa bentuk 3D
+masih ilustrasi bila batasnya belum dapat dibaca.
+
+Renderer memakai kontur tiap mata dan menempatkan gambar rangka sebagai tekstur
+2D pada pasangan lensa yang berputar bersama. Bentuk dan warna rangka mengikuti
+gambar tersebut; kedalaman/kaki rangka tidak direkonstruksi sebagai model 3D.
+Pada tampilan tepat dari samping, label canvas yang saling bertumpuk
+disembunyikan; ukuran tetap terbaca pada ringkasan di bawah canvas.
+Gambar yang disajikan di origin lain perlu mengizinkan CORS agar dapat dipakai
+sebagai tekstur canvas. Kegagalan memuat gambar tidak menghapus angka resep.
+
+Validasi pembaruan ini: 414 tes frontend dan 41 tes backend terkait lensa,
+konfigurasi checkout, VTO, serta keamanan file publik lulus. Build produksi
+dan app-shell offline berhasil. Browser dengan API contoh dan gambar frame
+publik asli memeriksa desktop/mobile, tekstur frame, serta pembukaan ulang
+setelah perubahan resep: ketebalan maksimum contoh berubah dari 4,45 mm
+menjadi 6,46 mm. Tidak diperlukan migrasi database, pemetaan otomatis SKU,
+atau perubahan snapshot pesanan. Terapkan backend terbaru dan build frontend,
+lalu restart backend secara manual untuk memuat perubahan Python.

@@ -16,6 +16,7 @@ from integrations import lens_simulator
 from routes_lens_products import router as lens_router
 from routes_lens_preview import router as preview_router
 from routes_shopping import router as cart_router
+from routes_tinting import router as configuration_router
 from tests_mysql.sql_helpers import isolated_database
 from tests_mysql.commerce_scenarios import seed_commerce_fixture
 
@@ -40,7 +41,7 @@ async def fixture(monkeypatch):
         s.add(m.ProductFrameSpecification(product_id=d['frame'],a=52,b=38,dbl=18,enabled=True,version=1))
     auth={'user':d['user']}
     app=FastAPI();app.dependency_overrides[current_user]=lambda:auth['user']
-    for router in (lens_router,preview_router,cart_router):app.include_router(router,prefix='/api')
+    for router in (lens_router,preview_router,cart_router,configuration_router):app.include_router(router,prefix='/api')
     return d,auth,httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test'),data
 
 
@@ -73,7 +74,7 @@ def test_photo_notes_missing_frame_and_unsupported_design_use_explicit_plano(mon
             async with client:
                 async with session_scope() as s:
                     rx=await s.get(m.Prescription,d['rx']);rx.notes='Photo instructions only'
-                    for eye in (await s.scalars(select(m.PrescriptionEye).where(m.PrescriptionEye.prescription_id==d['rx']))).all():eye.sph=None
+                    for eye in (await s.scalars(select(m.PrescriptionEye).where(m.PrescriptionEye.prescription_id==d['rx']))).all():eye.sph=eye.cyl=eye.axis=eye.add=None
                 result=(await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()
                 assert result['mode']=='plano' and all(eye['sph']==eye['cyl']==0 for eye in result['eyes'].values())
                 assert '0.00 / plano' in result['notice']
@@ -81,25 +82,61 @@ def test_photo_notes_missing_frame_and_unsupported_design_use_explicit_plano(mon
                     for eye in (await s.scalars(select(m.PrescriptionEye).where(m.PrescriptionEye.prescription_id==d['rx']))).all():eye.sph=-2 if eye.eye=='right' else -3
                     (await s.get(m.ProductFrameSpecification,d['frame'])).enabled=False
                 result=(await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()
-                assert result['mode']=='plano' and not result['frame']['actual_dimensions']
+                assert result['mode']=='prescription' and not result['frame']['actual_dimensions'] and result['eyes']['R']['sph']==-2
                 async with session_scope() as s:
                     (await s.get(m.ProductFrameSpecification,d['frame'])).enabled=True
                     (await s.get(m.Setting,LINKS_KEY)).value={'links':{d['index']:{'sku_id':'private-sku','design':'illustration'}}}
-                assert (await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()['mode']=='plano'
+                assert (await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()['mode']=='unavailable'
     asyncio.run(run())
 
 
-def test_source_unavailable_or_sku_power_outside_limits_degrades_to_plano(monkeypatch):
+def test_source_unavailable_or_sku_power_outside_limits_preserves_real_prescription(monkeypatch):
     async def run():
         async with isolated_database():
             d,_,client,data=await fixture(monkeypatch)
             async with client:
                 data['skus'][0]['variants'][0]['power']['sphMin']=5
-                assert (await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()['mode']=='plano'
+                assert (await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()['mode']=='prescription'
                 async def unavailable(**kwargs):raise lens_simulator.SimulatorUnavailable('SQL secret must never appear')
                 monkeypatch.setattr(lens_simulator,'catalog',unavailable)
                 result=await client.get('/api/cart/'+d['cart']+'/lens-preview')
-                assert result.status_code==200 and result.json()['mode']=='plano' and 'SQL secret' not in result.text
+                assert result.status_code==200 and result.json()['mode']=='prescription' and result.json()['eyes']['R']['sph']==-1.25 and 'SQL secret' not in result.text
+    asyncio.run(run())
+
+
+def test_product_configuration_edit_updates_preview_without_sku_mapping_or_frame_spec(monkeypatch):
+    async def run():
+        async with isolated_database():
+            d,_,client,_=await fixture(monkeypatch)
+            async with session_scope() as s:
+                (await s.get(m.Setting,LINKS_KEY)).value={'links':{}}
+                (await s.get(m.ProductFrameSpecification,d['frame'])).enabled=False
+            async with client:
+                response=await client.patch('/api/cart/'+d['cart']+'/configuration',json={'quantity':1,'variant_id':d['vf'],'lens_index_id':d['index'],'prescription':{'od_sph':-4,'od_cyl':0,'os_sph':-6,'os_cyl':-1,'os_axis':90}})
+                assert response.status_code==200,response.text
+                result=await client.get('/api/cart/'+d['cart']+'/lens-preview')
+                data=result.json()
+                assert result.headers['cache-control']=='private, no-store'
+                assert data['mode']=='prescription' and data['estimation']=='basic'
+                assert data['eyes']['R']['sph']==-4 and data['eyes']['L']['sph']==-6
+                assert not data['frame']['actual_dimensions'] and not data['source_eligible']
+                assert data['notices'] and 'plano' not in data['notice']
+    asyncio.run(run())
+
+
+def test_incomplete_or_near_addition_keeps_numbers_without_invented_zero_prescription(monkeypatch):
+    async def run():
+        async with isolated_database():
+            d,_,client,_=await fixture(monkeypatch)
+            async with client:
+                async with session_scope() as s:
+                    eye=await s.get(m.PrescriptionEye,(d['rx'],'left'));eye.axis=None
+                result=(await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()
+                assert result['mode']=='unavailable' and result['eyes']['R']['sph']==-1.25 and not result['simulation_available']
+                async with session_scope() as s:
+                    eye=await s.get(m.PrescriptionEye,(d['rx'],'left'));eye.axis=90;eye.add=2
+                result=(await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()
+                assert result['mode']=='unavailable' and result['eyes']['L']['add']==2
     asyncio.run(run())
 
 

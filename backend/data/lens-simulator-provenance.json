@@ -8,7 +8,9 @@
   "changes": [
     "ES module exports without browser globals",
     "Separate right and left eye prescriptions",
-    "Customer-friendly measurement labels in the 3D viewer"
+    "Customer-friendly measurement labels in the 3D viewer",
+    "Per-eye contours traced from published transparent VTO frame artwork",
+    "Projected 2D frame texture and rigid pair rotation"
   ],
   "productionVerified": false
 }

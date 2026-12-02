@@ -1,5 +1,5 @@
 """Private SKU mapping and account-owned customer previews."""
-from fastapi import APIRouter,Depends,HTTPException
+from fastapi import APIRouter,Depends,HTTPException,Response
 from auth import current_user,require_permission
 from database import read_session
 from models import User
@@ -19,5 +19,6 @@ async def simulator_catalog(admin:User=Depends(require_permission('product.view'
 
 
 @router.get('/cart/{item_id}/lens-preview')
-async def lens_preview(item_id:str,user:User=Depends(current_user)):
+async def lens_preview(item_id:str,response:Response,user:User=Depends(current_user)):
+    response.headers['Cache-Control']='private, no-store'
     async with read_session() as s:return await preview(s,user.user_id,item_id)
