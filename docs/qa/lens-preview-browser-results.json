@@ -15,7 +15,7 @@
       },
       "modal": {
         "width": 896,
-        "height": 894.25,
+        "height": 930.25,
         "scrollable": false,
         "closeButtonVisible": true
       },
@@ -24,7 +24,14 @@
       "hasPrescription": true,
       "frameTextureDraws": 800,
       "maximum": 4.45,
-      "metrics": "Tebal bagian tengah\n1,50 mm\n\nTebal bagian tepi\n2,09–4,45 mm\n\nBagian paling tebal\n4,45 mm"
+      "metrics": "Tebal bagian tengah\n1,50 mm\n\nTebal bagian tepi\n2,09–4,45 mm\n\nBagian paling tebal\n4,45 mm",
+      "frameVisibility": {
+        "hidden": true,
+        "imageStopped": true,
+        "pixelsChanged": true,
+        "sameMetrics": true,
+        "restored": true
+      }
     },
     {
       "viewport": "mobile",
@@ -43,9 +50,16 @@
       "pageWidth": 390,
       "privateNameVisible": false,
       "hasPrescription": true,
-      "frameTextureDraws": 3600,
+      "frameTextureDraws": 2800,
       "maximum": 4.45,
-      "metrics": "Tebal bagian tengah\n1,50 mm\n\nTebal bagian tepi\n2,09–4,45 mm\n\nBagian paling tebal\n4,45 mm"
+      "metrics": "Tebal bagian tengah\n1,50 mm\n\nTebal bagian tepi\n2,09–4,45 mm\n\nBagian paling tebal\n4,45 mm",
+      "frameVisibility": {
+        "hidden": true,
+        "imageStopped": true,
+        "pixelsChanged": true,
+        "sameMetrics": true,
+        "restored": true
+      }
     }
   ],
   "uncaughtErrors": []

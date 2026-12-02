@@ -509,7 +509,7 @@ import LensOptics from './optics';
 
     _paintFrameImage() {
       const image = this.options.frameImage, artwork = this.options.frameArtwork;
-      if (!image || !artwork?.openings?.R || !artwork?.openings?.L) return;
+      if (this.options.showFrameImage === false || !image || !artwork?.openings?.R || !artwork?.openings?.L) return;
       const ctx = this.ctx, { project } = this._transformation();
       const left = artwork.openings.R.box, right = artwork.openings.L.box;
       const width = this.mesh.width, height = this.mesh.height, bridge = number(this.options.bridgeMm, 18);

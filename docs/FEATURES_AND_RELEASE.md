@@ -1824,6 +1824,17 @@ disembunyikan; ukuran tetap terbaca pada ringkasan di bawah canvas.
 Gambar yang disajikan di origin lain perlu mengizinkan CORS agar dapat dipakai
 sebagai tekstur canvas. Kegagalan memuat gambar tidak menghapus angka resep.
 
+Checkbox **Tampilkan frame kacamata** pada modal dapat dinonaktifkan untuk
+melihat lensa saja. Pilihan ini juga menyembunyikan gambar frame terpisah jika
+kontur belum terbaca. Frame dapat ditampilkan kembali tanpa memuat ulang
+resep atau mengulang posisi kamera preview. Pilihan berlaku per baris produk
+selama halaman checkout masih terbuka, termasuk setelah menutup/membuka modal.
+Validasi kontrol ini: 16 tes terkait lulus, audit 419 kontrol form tidak
+menemukan label yang hilang, serta build produksi/app-shell offline berhasil.
+Browser desktop/mobile memverifikasi gambar frame berhenti digambar saat
+checkbox dinonaktifkan dan muncul lagi saat diaktifkan; angka ketebalan tetap
+konsisten. Contoh tampilan lensa saja: `docs/qa/lens-preview-lenses-only.png`.
+
 Validasi pembaruan ini: 414 tes frontend dan 41 tes backend terkait lensa,
 konfigurasi checkout, VTO, serta keamanan file publik lulus. Build produksi
 dan app-shell offline berhasil. Browser dengan API contoh dan gambar frame
