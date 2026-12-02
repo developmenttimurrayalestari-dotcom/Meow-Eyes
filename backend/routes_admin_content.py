@@ -238,7 +238,7 @@ async def kn_delete(kid: str, admin: User = Depends(require_permission("article.
 async def li_list(admin: User = Depends(require_permission("product.view"))):
     async with read_session() as s:
         rows = (await s.scalars(select(m.LensIndex).order_by(m.LensIndex.sort_order, m.LensIndex.id))).all()
-        return {"items": await indexes_payload(s, rows)}
+        return {"items": await indexes_payload(s, rows, private=True)}
 
 
 @router.post("/lens/indexes")
@@ -249,14 +249,14 @@ async def li_create(payload: Dict[str, Any], admin: User = Depends(require_permi
         s.add(item)
         await s.flush()
         await replace_index_types(s, item.id, data['lens_type_ids'])
-        return {"ok": True, "item": (await indexes_payload(s, [item]))[0]}
+        return {"ok": True, "item": (await indexes_payload(s, [item], private=True))[0]}
 
 
 @router.put("/lens/indexes/{lid}")
 async def li_update(lid: str, payload: Dict[str, Any], admin: User = Depends(require_permission("product.update"))):
     async with session_scope() as s:
         item = await get_or_404(s, m.LensIndex, lid, lock=True)
-        existing = (await indexes_payload(s, [item]))[0]
+        existing = (await indexes_payload(s, [item], private=True))[0]
         data = validate_payload(LensDTO, {**existing, **_subset(payload, LENS_FIELDS)})
         apply_fields(item, data, LENS_FIELDS - {'lens_type_ids'})
         await replace_index_types(s, item.id, data['lens_type_ids'])

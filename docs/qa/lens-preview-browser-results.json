@@ -1,0 +1,47 @@
+{
+  "scope": "Built checkout with synthetic API responses; real interactive renderer in a modal",
+  "initiallyHidden": true,
+  "previewRequests": 2,
+  "focusRestored": true,
+  "results": [
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "height": 1100,
+      "canvas": {
+        "width": 844,
+        "height": 360
+      },
+      "modal": {
+        "width": 896,
+        "height": 870.25,
+        "scrollable": false,
+        "closeButtonVisible": true
+      },
+      "pageWidth": 1440,
+      "privateNameVisible": false,
+      "hasExampleLabel": true,
+      "metrics": "Tebal bagian tengah\n1,50 mm\n\nTebal bagian tepi\n1,50–1,51 mm\n\nBagian paling tebal\n1,51 mm"
+    },
+    {
+      "viewport": "mobile",
+      "width": 390,
+      "height": 844,
+      "canvas": {
+        "width": 312,
+        "height": 290
+      },
+      "modal": {
+        "width": 358,
+        "height": 812,
+        "scrollable": true,
+        "closeButtonVisible": true
+      },
+      "pageWidth": 390,
+      "privateNameVisible": false,
+      "hasExampleLabel": true,
+      "metrics": "Tebal bagian tengah\n1,50 mm\n\nTebal bagian tepi\n1,50–1,51 mm\n\nBagian paling tebal\n1,51 mm"
+    }
+  ],
+  "uncaughtErrors": []
+}

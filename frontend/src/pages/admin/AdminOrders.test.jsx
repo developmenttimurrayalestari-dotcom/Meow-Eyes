@@ -81,10 +81,115 @@ test('DOKU status refresh keeps the detail and updated payment information visib
   expect(modal().textContent).toContain('Ringkasan Pesanan');
 });
 
-test('expanded detail stays open after outside click or Escape and closes through Batalkan',async()=>{
+test('expanded detail stays open after outside click or Escape and closes through Tutup',async()=>{
   await mount();const detail=modal();
   await click(detail.parentElement);
   await act(async()=>detail.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
   expect(modal()).toBe(detail);
-  await click(button('Batalkan',detail));expect(modal()).toBeNull();
+  expect([...detail.querySelectorAll('button')].filter(node=>node.textContent.trim()==='Tutup')).toHaveLength(2);
+  await click(button('Tutup',detail));expect(modal()).toBeNull();
+});
+
+test.each(['requested','created'])('COD booking %s hides creation even before an AWB exists',async state=>{
+  orders=[{...fixture(),payment_mode:'cod',payment_provider:'cod',payment_status:'cod_pending',status:'processing',shipment_booking_state:state,tracking_number:null}];
+  await mount();
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+  expect(button('Pesan pengiriman',modal())).toBeUndefined();
+  expect(button('Perbarui resi & pelacakan',modal())).toBeDefined();
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toContain('Perbarui resi');
+});
+
+test('accepted COD booking without AWB gives inline confirmation and remains locked after reopening',async()=>{
+  orders=[{...fixture(),payment_mode:'cod',payment_provider:'cod',payment_status:'cod_pending',status:'processing',shipment_booking_state:'not_requested'}];
+  api.post.mockImplementation(async()=>{
+    const accepted={...orders[0],shipment_booking_state:'created',shipment_status:'created'};
+    orders=[accepted];return {data:{order:accepted,tracking_pending:true}};
+  });
+  await mount();await click(button('Siapkan pengiriman',modal()));await click(button('Pesan pengiriman',modal()));
+  const text=modal().querySelector('[data-testid=admin-shipment-notice]').textContent;
+  expect(text).toContain('Pengiriman sudah dibuat');expect(text).toContain('menunggu penerbitan');
+  expect(toast.success).toHaveBeenCalledWith(text);
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();expect(button('Pesan pengiriman',modal())).toBeUndefined();
+  await click(button('Tutup',modal()));await click(host.querySelector('[data-testid=admin-detail-MEOW-123]'));
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+});
+
+test('shipment-only responses immediately display the AWB and stale list refresh cannot reopen creation',async()=>{
+  api.post.mockResolvedValue({data:{shipment:{provider:'everpro',external_id:'REMOTE-1',status:'created',tracking_number:'AWB-001'}}});
+  await mount();await click(button('Siapkan pengiriman',modal()));await click(button('Pesan pengiriman',modal()));
+  expect(modal().textContent).toContain('AWB-001');
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toContain('Resi: AWB-001');
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+});
+
+test('rapid repeated clicks send only one create request while waiting for the provider',async()=>{
+  let finish;
+  api.post.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+  await mount();await click(button('Siapkan pengiriman',modal()));
+  const submit=button('Pesan pengiriman',modal());
+  await act(async()=>{submit.click();submit.click();});
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toContain('Mohon tunggu');
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+  await act(async()=>finish({data:{order:{...orders[0],shipment_booking_state:'created',shipment_status:'created'}}}));
+  expect(button('Pesan pengiriman',modal())).toBeUndefined();
+});
+
+test('uncertain booking stays locked across reopen and resolves through refresh without a second creation',async()=>{
+  api.post.mockImplementation(async url=>{
+    if(url.endsWith('/refresh')){
+      orders=[{...orders[0],shipment_booking_state:'created',shipment_status:'created',tracking_number:'RECOVERED-1'}];
+      return {data:{order:orders[0]}};
+    }
+    orders=[{...orders[0],shipment_booking_state:'requested'}];
+    throw {response:{status:503,data:{detail:'Konfirmasi penyedia belum tersedia.'}}};
+  });
+  await mount();await click(button('Siapkan pengiriman',modal()));await click(button('Pesan pengiriman',modal()));
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').getAttribute('role')).toBe('alert');
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toContain('Gunakan Perbarui resi');
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+  await click(button('Tutup',modal()));await click(host.querySelector('[data-testid=admin-detail-MEOW-123]'));
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+  await click(button('Perbarui resi & pelacakan',modal()));
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toContain('RECOVERED-1');
+  expect(api.post.mock.calls.filter(([url])=>url==='/admin/orders/order/shipment')).toHaveLength(1);
+});
+
+test('validation rejection before booking allows correction and keeps its inline error visible',async()=>{
+  api.post.mockRejectedValue({response:{status:422,data:{detail:'Jadwal penjemputan tidak tersedia.'}}});
+  await mount();await click(button('Siapkan pengiriman',modal()));await click(button('Pesan pengiriman',modal()));
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toBe('Jadwal penjemputan tidak tersedia.');
+  expect(button('Siapkan pengiriman',modal())).toBeDefined();
+});
+
+test('lost booking response is recovered from stored order data without manual AWB refresh',async()=>{
+  api.post.mockImplementation(async()=>{
+    orders=[{...orders[0],shipment_booking_state:'created',shipment_status:'created',tracking_number:'AUTO-RECOVERED'}];
+    throw {response:{status:503,data:{detail:'Respons terputus.'}}};
+  });
+  await mount();await click(button('Siapkan pengiriman',modal()));await click(button('Pesan pengiriman',modal()));
+  const notice=modal().querySelector('[data-testid=admin-shipment-notice]');
+  expect(notice.getAttribute('role')).toBe('status');expect(notice.textContent).toContain('Resi: AUTO-RECOVERED');
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+  expect(toast.error).not.toHaveBeenCalled();expect(api.post).toHaveBeenCalledTimes(1);
+});
+
+test('a list refresh failure does not hide booking success or re-enable creation',async()=>{
+  await mount();await click(button('Siapkan pengiriman',modal()));
+  api.post.mockResolvedValue({data:{order:{...orders[0],shipment_booking_state:'created',shipment_status:'created',tracking_number:'AWB-SAVED'}}});
+  api.get.mockRejectedValue(new Error('list unavailable'));
+  await click(button('Pesan pengiriman',modal()));
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toContain('AWB-SAVED');
+  expect(button('Siapkan pengiriman',modal())).toBeUndefined();
+  expect(toast.error).not.toHaveBeenCalled();
+});
+
+test('confirmed authentication rejection before remote acceptance does not leave a false booking lock',async()=>{
+  api.post.mockImplementation(async()=>{
+    orders=[{...orders[0],shipment_booking_state:'rejected'}];
+    throw {response:{status:503,data:{detail:'Autentikasi pengiriman ditolak.'}}};
+  });
+  await mount();await click(button('Siapkan pengiriman',modal()));await click(button('Pesan pengiriman',modal()));
+  expect(button('Siapkan pengiriman',modal())).toBeDefined();
+  expect(modal().querySelector('[data-testid=admin-shipment-notice]').textContent).toBe('Autentikasi pengiriman ditolak.');
 });

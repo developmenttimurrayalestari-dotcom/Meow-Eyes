@@ -109,3 +109,7 @@ backend/private_uploads/
 # Local validation artifacts for the customer growth release.
 /backend/private/growth-*
 /backend/private/customer-growth-*
+
+# Local simulator source inspection and isolated browser profiles.
+/backend/private/lens-simulator-source-*/
+/backend/private/lens-preview-browser/

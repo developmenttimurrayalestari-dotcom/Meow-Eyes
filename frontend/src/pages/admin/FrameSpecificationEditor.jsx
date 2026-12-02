@@ -57,7 +57,7 @@ export default function FrameSpecificationEditor({ product, onClose }) {
   const updateVariant = (id, patch) => setVariants(current => current.map(row => row.variant_id === id ? { ...row, ...patch } : row));
   return <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}><DialogContent className="max-w-4xl max-h-[90dvh] overflow-y-auto bg-white p-5 sm:p-7" data-testid="frame-specification-editor">
     <DialogTitle className="font-heading text-2xl font-black flex items-center gap-2"><Ruler className="h-6 w-6" />Spesifikasi Meowsurement</DialogTitle>
-    <DialogDescription>{product.name}. Ukuran dalam milimeter, sesuai frame yang dijual. Simpan produk dan variannya terlebih dahulu sebelum mengelola spesifikasi ini.</DialogDescription>
+    <DialogDescription>{product.name}. Ukuran dalam milimeter untuk Meowsurement dan preview lensa 3D checkout. Simpan produk dan variannya terlebih dahulu sebelum mengelola spesifikasi ini.</DialogDescription>
     {loading ? <p className="flex items-center gap-2 py-8" role="status"><LoaderCircle className="h-5 w-5 animate-spin" />Memuat spesifikasi…</p> : loaded && <form onSubmit={save}><fieldset disabled={saving} className="space-y-5 min-w-0">
       <p className="text-sm rounded-2xl bg-meow-amber/15 p-4">A, B, DBL dan ED tidak diambil dari SKU atau teks dimensi bebas. Masukkan ukuran yang telah diperiksa. ED adalah diameter efektif bentuk lensa, bukan perkiraan dari diagonal kotak.</p>
       <SpecFields title="Spesifikasi dasar produk" value={spec} onChange={setSpec} id="default-frame" />

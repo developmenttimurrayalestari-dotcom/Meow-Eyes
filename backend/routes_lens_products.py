@@ -1,5 +1,6 @@
 """Priced lens type/index combinations reuse the existing relational lens tables."""
 from decimal import Decimal
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -10,6 +11,7 @@ from models import User
 from mysql import models as m
 from mysql.commerce import lock_user
 from mysql.lenses import available_indexes, indexes_payload, replace_index_types
+from mysql.lens_preview import links,validate_link,write_link
 
 router = APIRouter(tags=['lens-products'])
 TYPES = {'clear':'Clear', 'uv420':'UV420', 'photochromic':'Photochromic', 'uv420-photochromic':'UV420 + Photochromic'}
@@ -28,6 +30,8 @@ class LensProductInput(BaseModel):
     recommended_power_range: str = Field(default='', max_length=255)
     description: str | None = Field(default=None, max_length=10000)
     thickness_level: str = Field(default='medium', min_length=1, max_length=32)
+    simulator_sku_id: str | None = Field(default=None,max_length=128)
+    simulation_design: Literal['single_vision','illustration'] = 'illustration'
 
 
 async def payload(s):
@@ -36,9 +40,14 @@ async def payload(s):
     categories=(await s.scalars(select(m.Category).where(m.Category.group_type=='lens_type',m.Category.is_active.is_(True)).order_by(m.Category.sort_order,m.Category.id))).all()
     types={**TYPES,**{category.code:TYPES.get(category.code,category.name) for category in categories}}
     inactive=set((await s.scalars(select(m.Category.code).where(m.Category.group_type=='lens_type',m.Category.is_active.is_(False)))).all())
+    mapping=await links(s)
+    items=await indexes_payload(s,rows,private=True)
+    for item in items:
+        link=mapping.get(item['id'],{})
+        item.update(simulator_sku_id=link.get('sku_id'),simulation_design=link.get('design','illustration'))
     return {'version':gate.value['version'] if gate else 0,
             'types':[{'code':code,'name':name} for code,name in types.items() if code not in inactive],
-            'items':await indexes_payload(s,rows)}
+            'items':items}
 
 
 @router.get('/products/{product_id}/optical-options')
@@ -61,6 +70,12 @@ async def list_products(admin: User = Depends(require_permission('product.view')
 
 
 async def write(admin,version,body=None,identity=None,remove=False):
+    if body and 'simulator_sku_id' in body.model_fields_set and body.simulator_sku_id:
+        async with read_session() as reference:
+            previous=(await links(reference)).get(identity,{})
+            existing=await reference.get(m.LensIndex,identity) if identity else None
+        if not existing or previous.get('sku_id')!=body.simulator_sku_id or previous.get('design')!=body.simulation_design or existing.index_value!=body.index_value:
+            await validate_link(body.simulator_sku_id,body.index_value)
     try:
         async with session_scope() as s:
             await lock_user(s,admin.user_id)
@@ -94,6 +109,8 @@ async def write(admin,version,body=None,identity=None,remove=False):
                         setattr(row,field,getattr(body,field))
                 await s.flush()
                 await replace_index_types(s,row.id,[category.id])
+                if 'simulator_sku_id' in body.model_fields_set:
+                    await write_link(s,row.id,body.simulator_sku_id,body.simulation_design,admin.user_id)
             if gate is None: gate=m.Setting(key=KEY,is_public=False);s.add(gate)
             gate.value,gate.updated_by={'version':current+1},admin.user_id
             await s.flush()

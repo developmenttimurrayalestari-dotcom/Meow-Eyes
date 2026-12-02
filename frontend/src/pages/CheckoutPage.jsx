@@ -8,6 +8,8 @@ import AddressForm from "../components/AddressForm";
 import PrescriptionDetails from '../components/PrescriptionDetails';
 import ShippingOptions from "../components/ShippingOptions";
 import { TintingDetails } from '../components/TintingSwatch';
+import CheckoutLensPreview from '../components/CheckoutLensPreview';
+import {lensIndexLabel} from '../lib/lensLabels';
 
 const newRequestId = () => window.crypto?.randomUUID?.() || `checkout-${Array.from(window.crypto.getRandomValues(new Uint32Array(4))).map((value) => value.toString(16)).join("")}`;
 
@@ -182,7 +184,7 @@ export default function CheckoutPage() {
       <div className="lg:col-span-2 space-y-5 min-w-0">
         <section className="bg-white rounded-3xl p-5 md:p-6" data-testid="checkout-products">
           <h2 className="font-heading font-extrabold text-xl mb-4">{"Produk Pilihan"}</h2>
-          <div className="divide-y divide-meow-midnight/10">{cartItems.map((item) => <div key={item.id} className="flex items-center gap-3 py-3">
+          <div className="divide-y divide-meow-midnight/10">{cartItems.map((item) => <div key={item.id} className="py-3"><div className="flex items-center gap-3">
             <img src={imageSrc(item.product.main_image)} alt="" className="w-14 h-14 rounded-xl object-cover" />
             <div className="flex-1 min-w-0 text-sm">
               <p className="font-bold">{item.product?.["name"]}</p>
@@ -192,11 +194,12 @@ export default function CheckoutPage() {
               <Link to={`/products/${item.product.slug}?cart_item_id=${encodeURIComponent(item.id)}`} state={{checkout_item_ids:selectedItemIds}} className="mt-2 inline-block text-xs text-meow-salmon underline">Ubah lensa, resep, atau tinting</Link>
               {(item.lens_index || item.lens_product) && <div className="text-xs text-meow-gray space-y-1 my-1" data-testid={`checkout-item-pricing-${item.id}`}>
                 <p>{item.product.product_type === 'frame' ? "Frame" : "Produk"}{item.flash_sale_active ? " (Flash Sale)" : ""}: <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.frame_price)}</span>{" / produk"}</p>
-                <p>{"Lensa"}{item.lens_product ? ` ${item.lens_product?.["name"]}` : ""}{item.lens_index ? ` · ${item.lens_index?.["name"]}` : ""}: <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.lens_price)}</span>{item.product.product_type === 'package' ? " (termasuk harga paket)" : " / produk"}</p>
+                <p>Lensa{item.lens_index ? ` · ${lensIndexLabel(item.lens_index)}` : ""}: <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.lens_price)}</span>{item.product.product_type === 'package' ? " (termasuk harga paket)" : " / produk"}</p>
               </div>}
               <p>{item.quantity} × <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.unit_price)}</span></p>
             </div>
             <span className="font-bold text-sm"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.subtotal)}</span></span>
+          </div><CheckoutLensPreview item={item}/>
           </div>)}</div>
         </section>
         <section className="bg-white rounded-3xl p-5 md:p-6" data-testid="address-section">

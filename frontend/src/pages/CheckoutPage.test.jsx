@@ -142,12 +142,12 @@ test('checkout displays saved lenses, tinting and prescriptions per row without 
   const previous=api.get.getMockImplementation();
   api.get.mockImplementation(url=>url==='/cart'?Promise.resolve({data:{items:[
     {id:'cart-owned',quantity:2,product:{name:'Frame A',product_type:'frame',slug:'frame-a'},frame_price:100000,lens_price:60000,tinting_price:60000,unit_price:220000,subtotal:440000,
-     lens_index:{id:'clear161',name:'Clear · Indeks 1.61'},prescription:{notes:'Resep A',attachment_upload_id:'private-photo'},tinting:{id:'black',code:'04S',name:'Black',kind:'solid',hex_color:'#000000',additional_price:60000}},
+     lens_index:{id:'clear161',index_value:'1.61',name:'Internal Lens Name'},prescription:{notes:'Resep A',attachment_upload_id:'private-photo'},tinting:{id:'black',code:'04S',name:'Black',kind:'solid',hex_color:'#000000',additional_price:60000}},
     {id:'second',quantity:1,product:{name:'Paket B',product_type:'package',slug:'paket-b'},unit_price:200000,subtotal:200000,prescription:{notes:'Resep B'}},
   ]}}):previous(url));
   await mountCheckout(['cart-owned','second']);
   const section=host.querySelector('[data-testid=checkout-products]');
-  expect(section.textContent).toContain('Clear · Indeks 1.61');expect(section.textContent).toContain('04S');
+  expect(section.textContent).toContain('Indeks 1.61');expect(section.textContent).not.toContain('Internal Lens Name');expect(section.textContent).toContain('04S');
   expect(section.textContent).toContain('Resep A');expect(section.textContent).toContain('Resep B');
   expect(section.querySelectorAll('[data-testid=prescription-details]')).toHaveLength(2);
   expect(host.querySelector('input[type=file]')).toBeNull();expect(host.querySelector('textarea')).toBeNull();

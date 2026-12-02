@@ -56,11 +56,11 @@ export default function ProductOpticalOptions({product,quantity,value,onChange,d
         {activeGroup && <FormField label="Indeks lensa"><select value={value.lens_index_id} required={isPackage} aria-invalid={validationErrors.lens?true:undefined} aria-describedby={validationErrors.lens?lensErrorId:undefined} disabled={disabled||profileLoading} className={control} data-testid="product-lens-index"
           onChange={event=>{setType(activeType);onChange({...value,lens_type:activeType,lens_index_id:event.target.value,replace_lens_product:true});}}>
           <option value="">Pilih indeks lensa</option>
-          {activeGroup.items.map(index=><option key={index.id} value={index.id}>{`Indeks ${index.index_value} — ${product.product_type==='package'?'Termasuk paket':formatIDR(index.additional_price)} · ${index.name}`}</option>)}
+          {activeGroup.items.map(index=><option key={index.id} value={index.id}>{`Indeks ${index.index_value} — ${product.product_type==='package'?'Termasuk paket':formatIDR(index.additional_price)}`}</option>)}
         </select></FormField>}
         {activeType&&!value.lens_index_id&&<p className="text-xs text-amber-700">Pilih indeks sebelum menambahkan produk ke keranjang.</p>}
-        {selected&&<p className="text-xs font-semibold">Lensa dipilih: {selected.name} · {product.product_type==='package'?'Termasuk harga paket':`+${formatIDR(selected.additional_price)} / produk`}</p>}
-        {value.lens_index_id&&options&&!selected&&<p className="text-xs text-amber-700">Pilihan sebelumnya: {value.lens_index_name || 'lensa lama'}. Pilih jenis dan indeks baru untuk menggantinya, atau hapus pilihan lensa.</p>}
+        {selected&&<p className="text-xs font-semibold">Lensa dipilih: Indeks {selected.index_value} · {product.product_type==='package'?'Termasuk harga paket':`+${formatIDR(selected.additional_price)} / produk`}</p>}
+        {value.lens_index_id&&options&&!selected&&<p className="text-xs text-amber-700">Pilihan lensa sebelumnya tersimpan. Pilih jenis dan indeks baru untuk menggantinya, atau hapus pilihan lensa.</p>}
         {product.product_type==='frame'&&value.lens_index_id&&<button type="button" disabled={disabled||profileLoading} className="underline text-xs" onClick={()=>{setType('');onChange({...value,lens_type:'',lens_index_id:'',replace_lens_product:true});}}>Tanpa lensa / beli frame saja</button>}
         {options&&!groups.length&&<p className="text-xs text-meow-gray">{isPackage?'Pilihan lensa paket belum tersedia. Hubungi toko agar pilihan lensa diaktifkan sebelum membeli paket.':'Pilihan kombinasi lensa belum tersedia untuk produk ini. Anda tetap dapat melanjutkan tanpa pilihan tambahan.'}</p>}
         {product.product_type==='package'&&<p className="text-xs text-meow-gray">Pilihan lensa mengikuti Jenis Lensa paket. Harga lensa sudah termasuk paket; tinting tetap dihitung terpisah.</p>}

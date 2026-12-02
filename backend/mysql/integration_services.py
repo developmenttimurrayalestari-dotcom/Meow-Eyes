@@ -804,6 +804,11 @@ async def book_shipment(order_id: str, pickup_time: int | None = None) -> dict:
         if not isinstance(reference, str) or len(reference) > 191:
             raise HTTPException(502, "Referensi pengiriman tidak valid")
         shipment.external_id = reference
+        # An AWB can already be present in the booking response. Keep it even
+        # when the subsequent tracking request is temporarily unavailable.
+        awb = data.get("awb_number")
+        if not shipment.tracking_number and isinstance(awb, str) and 0 < len(awb) <= 191:
+            shipment.tracking_number = awb
         if shipment.status == "pending":
             shipment.status = "created"
         shipment.cost = actual_cost + actual_insurance
@@ -821,7 +826,7 @@ async def book_shipment(order_id: str, pickup_time: int | None = None) -> dict:
         result = await refresh_shipment(order_id)
     except HTTPException:
         result = await shipment_response(order_id)
-        result["tracking_pending"] = True
+        result["tracking_pending"] = not bool(result["shipment"].get("tracking_number"))
     result["price_adjusted"] = actual_cost != Decimal(request["shipment_price"]) or actual_insurance != Decimal(request["insurance_price"])
     return result
 

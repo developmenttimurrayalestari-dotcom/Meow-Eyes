@@ -212,7 +212,7 @@ def specification_payload(spec, *, version: int | None = None) -> dict:
 
 async def frame_specification(s: AsyncSession, product_id: str, *, public=False) -> dict:
     product = await s.get(m.Product, product_id)
-    if not product or product.product_type != "frame" or (public and not product.is_active):
+    if not product or product.product_type not in ("frame","package") or (public and not product.is_active):
         reject("Frame tidak ditemukan", 404)
     root = await s.get(m.ProductFrameSpecification, product_id)
     version = root.version if root else 0
@@ -244,7 +244,7 @@ def _assign_spec(row, payload, version: int, actor: str):
 async def update_specification(user, product_id: str, payload) -> dict:
     async with session_scope() as s:
         product = await s.scalar(select(m.Product).where(m.Product.id == product_id).with_for_update())
-        if not product or product.product_type != "frame":
+        if not product or product.product_type not in ("frame","package"):
             reject("Frame tidak ditemukan", 404)
         root = await s.get(m.ProductFrameSpecification, product_id)
         current_version = root.version if root else 0

@@ -34,7 +34,7 @@ async def replace_index_types(s, index_id, type_ids):
     await s.flush()
 
 
-async def indexes_payload(s, indexes):
+async def indexes_payload(s, indexes, *, private=False):
     result = {row.id: {**row_dict(row), 'lens_type_ids': [], 'lens_types': []} for row in indexes}
     if result:
         rows = (await s.execute(select(m.LensIndexType.lens_index_id, m.Category).join(m.Category,
@@ -43,6 +43,10 @@ async def indexes_payload(s, indexes):
         for index_id, category in rows:
             result[index_id]['lens_type_ids'].append(category.id)
             result[index_id]['lens_types'].append({'id': category.id, 'code': category.code, 'name': category.name, 'is_active': category.is_active})
+    if not private:
+        for row in result.values():
+            row['name']=f"Indeks {row['index_value']}"
+            row['description']=None
     return list(result.values())
 
 

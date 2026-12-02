@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, FileImage, Upload, Save, X, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { api, apiError, formatIDR } from "../lib/api";
+import {lensIndexLabel} from '../lib/lensLabels';
 
 const fields = ["od_sph", "od_cyl", "od_axis", "od_add", "os_sph", "os_cyl", "os_axis", "os_add", "pd_total", "pd_right", "pd_left"];
 const EXISTING_LENS = '__existing_lens__';
@@ -189,7 +190,7 @@ export default function PrescriptionForm({ item, onDirtyChange, onSaved, disable
     <div>
       <p className="font-bold text-sm">{item.product?.["name"]}</p>
       <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{item.variant?.sku && <p className="text-xs text-meow-gray">{"SKU: "}{item.variant.sku}</p>}</span>
-      {item.lens_product && <p className="text-xs text-meow-gray">+ {item.lens_product?.["name"]}</p>}
+      {item.lens_product && <p className="text-xs text-meow-gray">Lensa dipilih</p>}
       {item.quantity > 1 && <p className="text-xs text-meow-gray mt-1">{"Satu resep berlaku untuk seluruh "}{item.quantity}{" produk pada baris ini."}</p>}
     </div>
     {canSelectLens && <div className="space-y-2">
@@ -199,10 +200,10 @@ export default function PrescriptionForm({ item, onDirtyChange, onSaved, disable
       onChange={(event) => {const lens = event.target.value;setLensIndexId(lens);edit(value, lens);}}
       className="w-full px-3 py-2 rounded-xl bg-meow-bg border border-meow-midnight/10 text-sm">
         <option value="">{lensOptions ? isFrame ? "Beli frame saja (tanpa lensa)" : "Tanpa pilihan Lens Index" : "Memuat pilihan lensa…"}</option>
-        {isFrame && item.lens_product && <option value={EXISTING_LENS}>{`${item.lens_product?.["name"]} — tanpa tambahan Lens Index`}</option>}
+        {isFrame && item.lens_product && <option value={EXISTING_LENS}>Lensa tersimpan — tanpa tambahan Lens Index</option>}
         {lensIndexId && lensIndexId !== EXISTING_LENS && lensOptions && !lensOptions.items?.some((index) => index.id === lensIndexId) && <option value={lensIndexId} disabled>{"Pilihan lama tidak tersedia — pilih kembali"}</option>}
         {/* Native options need a single text expression; development visual editing wraps mixed text in spans. */}
-        {(lensOptions?.items || []).map((index) => <option key={index.id} value={index.id} translate="no" data-conveythis-private="">{`${index?.["name"]} — ${isPackage ? 'Termasuk harga paket' : `+${formatIDR(index.additional_price)} / produk`}`}</option>)}
+        {(lensOptions?.items || []).map((index) => <option key={index.id} value={index.id} translate="no" data-conveythis-private="">{`${lensIndexLabel(index)} — ${isPackage ? 'Termasuk harga paket' : `+${formatIDR(index.additional_price)} / produk`}`}</option>)}
       </select>
       <p className="text-xs text-meow-gray">{isPackage ? `Pilihan mengikuti Jenis Lensa paket${
         lensOptions?.lens_types?.length ? `: ${lensOptions.lens_types.map((type) => type.name).join(', ')}` : ''}. Harga lensa sudah termasuk dalam harga paket.` : "Beli frame saja: lensa dan resep boleh dikosongkan. Anda bisa langsung checkout tanpa Simpan Resep. Jika menambah atau menghapus lensa, simpan perubahan untuk memperbarui harga."

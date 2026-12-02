@@ -62,10 +62,19 @@ def test_uncertain_cod_booking_returns_durable_order_and_retry_identity(adapters
             req=d['req'].model_copy(update={'payment_mode':'cod','shipping_quote_id':quote['quote_id'],
                 'courier_code':quote['courier_code'],'service_code':quote['service_code']})
             result=await create_checkout(d['alice'],req,'cod-timeout')
-            # The fake provider accepted the request before timing out. A retry
-            # reconciles its existing remote identity rather than booking twice.
+            assert result['order']['shipment_booking_state']=='requested'
+            async with read_session() as s:
+                from mysql.api import order_dict
+                reopened=await order_dict(s,await s.get(m.Order,result['order']['id']))
+                assert reopened['shipment_booking_state']=='requested' and not reopened['tracking_number']
+            # An immediate retry preserves the original intent during cooldown.
+            # Refresh retrieves the remote shipment without another booking POST.
             everpro.fail_after_booking=False
             again=await create_checkout(d['alice'],req,'cod-timeout')
+            assert again['order']['shipment_booking_state']=='requested'
+            recovered=await service.refresh_shipment(result['order']['id'])
+            assert recovered['order']['shipment_booking_state']=='created'
+            assert recovered['order']['tracking_number']
             assert result['order']['id']==again['order']['id']
             assert len(everpro.bookings)==1 and not doku.calls
             async with read_session() as s: assert await s.scalar(select(func.count()).select_from(m.Order))==1

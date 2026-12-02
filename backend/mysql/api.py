@@ -125,7 +125,7 @@ async def product_dict(session: AsyncSession, product: m.Product,
     return (await products_dict(session, [product], include_inactive_variants))[0]
 
 
-async def order_dict(session: AsyncSession, order: m.Order) -> dict[str, Any]:
+async def order_dict(session: AsyncSession, order: m.Order, *, private_lenses=False) -> dict[str, Any]:
     result = row_dict(order)
     result.pop("checkout_idempotency_key", None)
     items = list((await session.scalars(select(m.OrderItem).where(
@@ -138,7 +138,11 @@ async def order_dict(session: AsyncSession, order: m.Order) -> dict[str, Any]:
     for it in by_id.values():
         it["components"] = []
     for component in components:
-        by_id[component.order_item_id]["components"].append(row_dict(component))
+        value=row_dict(component)
+        if not private_lenses:
+            if component.component_type=='lens':value['product_name']='Lensa'
+            if component.lens_index_name:value['lens_index_name']='Indeks lensa terpilih'
+        by_id[component.order_item_id]["components"].append(value)
     if by_id:
         for tinting in (await session.scalars(select(m.OrderItemTinting).where(m.OrderItemTinting.order_item_id.in_(by_id)))).all():
             by_id[tinting.order_item_id]['tinting'] = tinting.details
@@ -170,6 +174,24 @@ async def order_dict(session: AsyncSession, order: m.Order) -> dict[str, Any]:
                   label_url=shipment.label_url if shipment else None,
                   carrier_status=shipment.carrier_status if shipment else None,
                   shipment_checked_at=json_value(shipment.last_checked_at) if shipment else None)
+    booking_state = "not_requested"
+    if shipment and shipment.provider == "everpro":
+        if shipment.external_id or shipment.tracking_number or shipment.status != "pending":
+            booking_state = "created"
+        else:
+            attempt = await session.scalar(select(m.ShipmentLog).where(
+                m.ShipmentLog.shipment_id == shipment.id,
+                m.ShipmentLog.action.in_(("everpro_request", "everpro_booking_attempt", "everpro_booking_error")))
+                .order_by(m.ShipmentLog.created_at.desc(), m.ShipmentLog.id.desc()).limit(1))
+            if attempt:
+                booking_state = "requested"
+                failure = attempt.response or {}
+                # These failures happen before an authenticated booking can be
+                # accepted. Unknown/network outcomes stay locked for refresh.
+                if (attempt.action == "everpro_booking_error" and failure.get("uncertain") is False
+                        and failure.get("code") in {"authentication_failed", "shared_token_refresh_rejected"}):
+                    booking_state = "rejected"
+    result["shipment_booking_state"] = booking_state
     # Read the accepted quote, including expired quotes, rather than today's
     # catalog weights or shipping settings. Keep provider payloads private.
     shipping_quote = await session.get(m.ShippingQuote, order.shipping_quote_id) if order.shipping_quote_id else None

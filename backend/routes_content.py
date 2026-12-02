@@ -112,6 +112,7 @@ async def list_lens_indexes():
 
 @router.get("/lens/options-for-frame/{frame_product_id}")
 async def lens_options_for_frame(frame_product_id: str):
+    from mysql.lenses import indexes_payload
     async with read_session() as s:
         frame = await s.scalar(select(m.Product.id).where(m.Product.id == frame_product_id,
             m.Product.product_type == "frame", m.Product.is_active.is_(True)))
@@ -121,7 +122,9 @@ async def lens_options_for_frame(frame_product_id: str):
             m.Product.is_active.is_(True)).order_by(m.Product.price, m.Product.id).limit(20))).all()
         indexes = (await s.scalars(select(m.LensIndex).where(m.LensIndex.is_active.is_(True))
             .order_by(m.LensIndex.sort_order, m.LensIndex.id).limit(20))).all()
-        return {"lens_products": await products_dict(s, lenses), "lens_indexes": [row_dict(i) for i in indexes]}
+        lens_products=await products_dict(s,lenses)
+        for lens in lens_products:lens['name']='Lensa'
+        return {"lens_products":lens_products,"lens_indexes":await indexes_payload(s,indexes)}
 
 
 @router.get("/lens/recommended-bundle/{frame_product_id}")
@@ -178,9 +181,9 @@ async def recommended_bundle(frame_product_id: str, variant_id: Optional[str] = 
             available_stock = min(frame_stock, max(0, lens_variant.stock - lens_variant.reserved))
             return {"tier": tier, "label": label, "tagline": tagline,
                 "frame_variant_id": frame_variant.id, "lens_variant_id": lens_variant.id,
-                "lens_product_id": lens.id, "lens_product_name": lens.name,
+                "lens_product_id": lens.id, "lens_product_name": 'Lensa',
                 "lens_product_image": lens.main_image, "lens_index_id": index.id,
-                "lens_index_name": index.name, "lens_index_description": index.description,
+                "lens_index_name": f'Indeks {index.index_value}', "lens_index_description": None,
                 "frame_price": float(frame_price), "lens_price": float(lens_price),
                 "lens_index_price": float(index.additional_price), "bundle_total": float(total),
                 "available_stock": available_stock, "available": available_stock >= 1,

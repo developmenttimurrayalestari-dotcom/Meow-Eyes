@@ -52,3 +52,18 @@ test('legacy entries without one lens type stay visible and require explicit cla
   expect(document.querySelector('[data-testid=lens-product-form]').textContent).toContain('Pilih satu jenis lensa');
   expect(api.put).not.toHaveBeenCalled();expect(api.post).not.toHaveBeenCalled();
 });
+
+test('maps a local priced lens to a compatible live simulator SKU through the private admin form',async()=>{
+  api.get.mockImplementation(url=>Promise.resolve({data:url==='/admin/lens-simulator/catalog'?{ready:true,skus:[{id:'sku-live',code:'SV167',name:'Internal Lens',active:true,indices:['1.67']},{id:'other',code:'SV150',name:'Other index',active:true,indices:['1.50']}],counts:{blanks:879}}:data}));
+  await click([...host.querySelectorAll('button')].find(node=>node.textContent==='Perbarui Master SKU'));
+  await click([...host.querySelectorAll('button')].find(node=>node.textContent==='Tambah Produk Lensa'));
+  await type(field('Indeks lensa'),'1.67');await type(field('Harga lensa'),'60000');
+  const sku=document.querySelector('[data-testid=lens-simulator-sku]');
+  expect(sku.textContent).toContain('SV167');expect(sku.textContent).not.toContain('SV150');
+  await act(async()=>{sku.value='sku-live';sku.dispatchEvent(new Event('change',{bubbles:true}));});
+  const design=document.querySelector('[data-testid=lens-simulator-design]');
+  await act(async()=>{design.value='single_vision';design.dispatchEvent(new Event('change',{bubbles:true}));});
+  api.post.mockResolvedValue({data:{...data,version:1}});
+  await act(async()=>document.querySelector('[data-testid=lens-product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(api.post).toHaveBeenCalledWith('/admin/lens-products',expect.objectContaining({simulator_sku_id:'sku-live',simulation_design:'single_vision',index_value:'1.67',additional_price:60000}));
+});

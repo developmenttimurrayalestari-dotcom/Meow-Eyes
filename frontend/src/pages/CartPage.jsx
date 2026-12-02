@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { Trash2, Minus, Plus, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { TintingDetails } from '../components/TintingSwatch';
+import {lensIndexLabel} from '../lib/lensLabels';
 
 const CartPage = () => {
 
@@ -97,9 +98,9 @@ const CartPage = () => {
                 <p className="text-xs text-meow-gray">{[it.variant?.["color"], it.variant?.["lens_type"]].filter(Boolean).join(" · ")}</p>
                 }
                     {it.lens_product &&
-                <p className="text-xs text-meow-mint mt-1">{"+ Lensa: "}<span className="font-bold">{it.lens_product?.["name"]}</span>{it.lens_index ? ` · ${it.lens_index?.["name"]}` : ""}</p>
+                <p className="text-xs text-meow-mint mt-1">Lensa dipilih{it.lens_index ? ` · ${lensIndexLabel(it.lens_index)}` : ""}</p>
                 }
-                    {!it.lens_product && it.lens_index && <p className="text-xs text-meow-mint mt-1">{"Lensa: "}<span className="font-bold">{it.lens_index?.["name"]}</span>{it.product.product_type === 'package' ? " · Termasuk harga paket" : ""}</p>}
+                    {!it.lens_product && it.lens_index && <p className="text-xs text-meow-mint mt-1">{"Lensa: "}<span className="font-bold">{lensIndexLabel(it.lens_index)}</span>{it.product.product_type === 'package' ? " · Termasuk harga paket" : ""}</p>}
                     <p className="font-heading font-extrabold text-meow-salmon mt-1"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(it.unit_price)}</span></p>
                     {it.addons?.map((a) => <p key={a.product_id} className="text-xs text-meow-gray">+ {a?.["name"]} · <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(a.unit_price)}</span>{" / produk"}</p>)}
                     <TintingDetails tinting={it.tinting}/>

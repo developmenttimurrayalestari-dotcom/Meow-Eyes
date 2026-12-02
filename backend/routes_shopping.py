@@ -38,7 +38,7 @@ async def _cart_payload(s, item: PricedItem) -> dict[str, Any]:
             "id", "name", "slug", "main_image", "weight_gram", "product_type", "sale_role"
         )},
         "variant": row_dict(variant),
-        "lens_product": {key: getattr(item.lens_product, key) for key in ("id", "name", "slug")}
+        "lens_product": {**{key: getattr(item.lens_product, key) for key in ("id", "slug")},'name':'Lensa'}
             if item.lens_product else None,
         "lens_variant": row_dict(item.lens_variant) if item.lens_variant else None,
         "lens_index": (await indexes_payload(s,[item.lens_index]))[0] if item.lens_index else None,

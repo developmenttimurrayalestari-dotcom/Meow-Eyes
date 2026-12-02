@@ -312,7 +312,7 @@ async def admin_list_orders(status: Optional[str] = None, page: int = Query(1, g
         conditions = [m.Order.status == status] if status else []
         rows = (await s.scalars(select(m.Order).where(*conditions).order_by(m.Order.created_at.desc(), m.Order.id)
             .offset((page - 1) * limit).limit(limit))).all()
-        return {"orders": [await order_dict(s, row) for row in rows], "total": await _count(s, m.Order, *conditions)}
+        return {"orders": [await order_dict(s, row, private_lenses=True) for row in rows], "total": await _count(s, m.Order, *conditions)}
 
 
 @router.post("/orders/{oid}/status")

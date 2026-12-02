@@ -1526,6 +1526,30 @@ memeriksa 415 kontrol tanpa masalah. Build produksi dan shell offline berhasil
 dengan peringatan dependency MediaPipe yang sudah ada. Terapkan frontend dan
 backend terbaru pada server; tidak perlu menjalankan migrasi untuk perubahan ini.
 
+### Konfirmasi pengiriman COD dan tombol Tutup
+
+Bagian Pengiriman di detail pesanan admin menampilkan pemberitahuan langsung
+selama pemrosesan, setelah berhasil, ketika resi menunggu penerbitan, atau
+ketika hasil belum dapat dikonfirmasi. Nomor resi dari respons pembuatan
+langsung disimpan dan ditampilkan, walaupun pembacaan pelacakan gagal.
+Tombol penutup modal di bagian atas dan bawah bernama **Tutup**; tombol
+**Batalkan pesanan** tetap merupakan aksi pembatalan pesanan yang berbeda.
+
+Tombol Siapkan/Pesan pengiriman dikunci sejak permintaan dikirim, termasuk
+ketika respons terputus atau resi belum diterbitkan. Riwayat permintaan di
+server mempertahankan penguncian setelah modal/halaman dibuka ulang.
+Gunakan **Perbarui resi & pelacakan** untuk memeriksa permintaan yang sama.
+Penolakan autentikasi yang sudah dipastikan tidak dianggap pengiriman berhasil;
+validasi form yang ditolak tetap dapat dikoreksi. Referensi transaksi tetap
+memakai referensi asli, mengikuti pengamanan pemesanan backend yang sudah ada.
+
+Validasi: 19 tes frontend dan 45 tes backend terkait lulus, termasuk klik cepat
+berulang, respons tanpa objek order, respons/daftar pesanan yang terlambat,
+resi tertunda, pemulihan timeout, serta penerimaan resi langsung dari booking.
+Audit label memeriksa 415 kontrol tanpa masalah. Build produksi dan shell
+offline berhasil dengan peringatan dependency MediaPipe yang sudah ada.
+Terapkan frontend dan backend terbaru; tidak ada migrasi database.
+
 ### Varian produk tanpa ukuran
 
 Form tambah/edit produk tidak lagi menampilkan **Ukuran varian** dan tidak
@@ -1622,3 +1646,139 @@ penghapusan master brand kosong, relasi produk, HTML/URL, versi konten,
 idempotensi, snapshot pesanan, dan seed contoh. Satu tes upload lama yang
 memerlukan symlink Windows dikecualikan. Build produksi berhasil dengan
 peringatan dependency MediaPipe yang sudah ada.
+
+### Preview lensa 3D pada checkout
+
+Setiap baris produk yang memiliki pilihan lensa menampilkan tombol **Preview
+Hasil Jadi Kacamata Anda** pada checkout. Preview baru dimuat ketika tombol
+diklik dan ditampilkan dalam popup modal dengan nama produk yang sesuai.
+Tombol silang atau **Tutup** menutup popup. Isi modal dapat digulir pada layar
+kecil; bagian judul dan tombol penutup tetap terlihat. Customer dapat menggeser lensa untuk memutar,
+memilih tampilan depan/samping/perspektif, melakukan zoom, atau mengaktifkan
+putaran otomatis. Preview menunjukkan lebar lensa, tinggi lensa, jarak
+antarlensa, tebal bagian tengah, tebal bagian tepi, dan bagian paling tebal
+untuk pasangan kanan/kiri. Warna mengikuti tinting
+yang dipilih. Pembelian frame tanpa lensa tidak menampilkan preview ini.
+
+Nama, kode SKU, merek, deskripsi internal simulator, dan nama internal produk
+lensa hanya tersedia pada endpoint/admin yang berizin. Checkout, keranjang,
+pilihan lensa produk, dan detail pesanan customer menggunakan label jenis atau
+indeks yang umum. Snapshot transaksi tetap tersimpan dan dapat dilihat admin;
+perubahan label customer tidak menulis ulang riwayat pesanan.
+
+**Sumber data dan pemetaan admin:**
+
+1. Di **Produk Lensa & Harga**, periksa bagian **Koneksi Master SKU Simulator**.
+   Tombol **Perbarui Master SKU** membaca katalog aktif, bukan file backup.
+2. Klik **Edit** pada kombinasi jenis/indeks/harga, cari lalu pilih **Master SKU
+   simulator (internal)**. Daftar hanya menawarkan SKU aktif dengan indeks
+   yang sesuai. Pastikan sendiri perlakuan lensa/serinya sesuai produk jual.
+3. Pilih **Single vision — estimasi dari resep angka** untuk lensa single
+   vision. Desain progresif, bifokal, dan desain khusus menggunakan **Ilustrasi
+   umum (plano 0.00)**. Simpan perubahan. Harga tetap berasal dari katalog Meow
+   Eyes, bukan harga sumber simulator.
+4. Isi dan aktifkan spesifikasi frame pada tombol ukuran di menu **Produk**,
+   termasuk untuk produk Paket: lebar A, tinggi B, dan DBL dalam mm. ED tetap
+   opsional. Ukuran varian digunakan jika tersedia; selebihnya ukuran produk.
+
+Tidak ada pemetaan otomatis berdasarkan kemiripan nama. Relasi disimpan
+privat pada setting `catalog.lens_simulator.links`, dengan ID produk lensa
+lokal sebagai kunci serta ID Master SKU dan model preview sebagai nilai.
+Penyimpanan memvalidasi SKU/indeks terhadap sumber aktif. Pemetaan mengikuti
+transaksi dan pengaman versi katalog yang sudah ada. Tidak diperlukan tabel
+baru, migrasi Alembic, atau penyalinan data master simulator ke database toko.
+
+**Resep angka dan ilustrasi plano:**
+
+- Estimasi resep membutuhkan SPH kedua mata, AXIS saat CYL tidak nol, geometri
+  frame aktif yang valid, pemetaan single vision, serta blank/rentang kekuatan
+  SKU dan bahan yang mendukung ukuran pesanan. Kedua mata dihitung terpisah.
+  CYL plus ditransposisi untuk pencocokan rentang sumber; angka tampilan tetap
+  mengikuti resep tersimpan. ADD selain nol tidak dimodelkan.
+- Resep berupa foto/catatan tanpa angka menampilkan **Ilustrasi umum · Tanpa
+  minus/plus (0.00)** dengan penjelasan bahwa contoh memakai minus/plus dan
+  silinder 0.00, serta ketebalan tersebut bukan hasil resep pesanan.
+  Tidak dilakukan OCR atau menebak angka dari foto. Pemetaan/ukuran yang belum
+  lengkap, model khusus, parameter di luar rentang, atau sumber tidak tersedia
+  juga menggunakan ilustrasi plano. Ukuran contoh saat belum tersedia adalah
+  A 52, B 38, DBL 18 mm; penggunaan ukuran contoh dijelaskan pada preview.
+- PD per mata digunakan jika tersedia; PD total dibagi rata, dan pusat lensa
+  diasumsikan di tengah bila PD belum ada. Tinggi pusat lensa diasumsikan di
+  tengah frame. Kontur frame tetap merupakan ilustrasi bentuk.
+- Model permukaan sferis/torik diadaptasi dari source simulator yang diberikan.
+  Model ini belum diverifikasi terhadap produksi laboratorium. Batas ketebalan
+  bawaan 1,50 mm dan kurva bawaan 4 D digunakan apabila profil optik sumber
+  tidak menetapkan nilainya; CT/ET blank mentah tidak dianggap sebagai tebal
+  lensa jadi. Hasil akhir mengikuti verifikasi resep dan produksi toko.
+
+**Konfigurasi server:**
+
+Isi koneksi sumber terpisah pada `backend/.env.mysql`, menggunakan akun dengan
+izin SELECT pada database simulator. Kelima nilai koneksi lokal telah diisi
+dari konfigurasi simulator aktif; kredensial tidak dimasukkan ke frontend,
+dokumentasi, atau source yang dilacak Git. Konfigurasi server tujuan harus
+diisi pada environment server tersebut.
+
+```dotenv
+LENS_SIMULATOR_MYSQL_HOST=HOST_DATABASE_SIMULATOR
+LENS_SIMULATOR_MYSQL_PORT=3306
+LENS_SIMULATOR_MYSQL_DATABASE=NAMA_DATABASE_SIMULATOR
+LENS_SIMULATOR_MYSQL_USER=USER_DATABASE_SIMULATOR
+LENS_SIMULATOR_MYSQL_PASSWORD="PASSWORD_DATABASE_SIMULATOR"
+LENS_SIMULATOR_MYSQL_SSL_MODE=verify_identity
+LENS_SIMULATOR_MYSQL_SSL_CA=/path/sertifikat-ca.pem
+```
+
+Gunakan sertifikat dan hostname yang sesuai koneksi MySQL server. Environment
+production mengikuti aturan TLS MySQL aplikasi yang sudah ada. Path sertifikat
+relatif dihitung dari folder `.env.mysql`; variabel proses mengalahkan file,
+dan password dibaca literal tanpa interpolasi. Pengaturan timeout MySQL juga
+didukung dengan awalan `LENS_SIMULATOR_` yang sama.
+
+Dari folder `backend`, periksa koneksi tanpa menampilkan kredensial/nama
+katalog:
+
+```bash
+.venv_backend/bin/python -m integrations.check_lens_simulator
+```
+
+Pada Windows gunakan `.venv_backend\Scripts\python.exe`. Adapter menggunakan
+transaksi baca saja dan cache privat 30 detik, tanpa mengubah database sumber.
+Koneksi yang diuji pada pengembangan membaca **114 SKU, 97 produk bahan, 879
+blank, dan 7.541 aturan kekuatan** dari database aktif. Jumlah dapat berubah
+ketika master simulator diperbarui. Preview bersifat opsional dan dimuat hanya
+ketika dibuka, sehingga kegagalannya tidak menghalangi checkout.
+
+Penerapan membutuhkan backend dan build frontend terbaru, lalu restart backend
+secara manual setelah konfigurasi tersedia. Tidak ada migrasi database tambahan
+untuk fitur ini, dan proses backend pengguna tidak dijalankan ulang otomatis.
+
+Validasi: 411 tes frontend lulus; 66 tes backend terkait katalog lensa, resep,
+checkout, snapshot, privasi nama, dan konfigurasi sumber lulus. Build produksi
+serta app-shell offline berhasil. Audit 418 kontrol form tidak menemukan label
+yang hilang. Browser Edge headless menjalankan checkout hasil build dengan API
+contoh dan renderer asli pada desktop 1440 px serta mobile 390 px: kontrol
+rotasi/samping, CT/ET, label plano, penyembunyian nama, serta lebar halaman
+diperiksa tanpa error JavaScript. Uji browser tersebut tidak melakukan checkout
+atau pembayaran ke layanan aktif. Hasil dan gambar berada di
+`docs/qa/lens-preview-browser-results.json` dan `docs/qa/lens-preview-*.png`.
+
+Istilah pada preview customer menggunakan bahasa umum, termasuk label yang
+digambar pada canvas: CT menjadi tebal bagian tengah, ET menjadi tebal bagian
+tepi, A/B menjadi lebar/tinggi lensa, dan DBL menjadi jarak antarlensa. OD/OS
+ditampilkan sebagai mata kanan/kiri, sedangkan SPH/CYL/AXIS menjadi minus/plus,
+silinder, dan arah silinder. Bagian **Cara membaca preview ini** menjelaskan
+arti ukuran dan asumsi posisi mata. Nama parameter internal, rumus, dan nilai
+hasil perhitungan tidak berubah.
+
+Validasi perubahan istilah: 13 tes checkout, preview, dan geometri lensa lulus;
+build produksi dan app-shell offline berhasil. Tampilan desktop serta mobile
+diperiksa ulang dengan renderer asli dan API contoh, tanpa error JavaScript
+atau halaman yang melebar. Pengujian tidak mengakses data/pesanan customer.
+
+Validasi popup: 13 tes terkait checkout, preview, dan geometri lulus; build
+produksi serta app-shell offline berhasil. Pemeriksaan browser pada desktop
+1440 px dan mobile 390 px memastikan preview tidak dimuat sebelum tombol
+diklik, isi mobile dapat digulir, tombol **Tutup** tetap terlihat, serta fokus
+kembali ke tombol pembuka setelah modal ditutup. Renderer asli menggunakan
+API contoh tanpa mengakses pesanan atau pembayaran customer.
