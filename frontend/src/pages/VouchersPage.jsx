@@ -22,7 +22,7 @@ const VouchersPage = () => {
       <div className="text-center mb-6">
         <Ticket className="h-10 w-10 mx-auto text-meow-amber" />
         <h1 className="font-heading text-3xl md:text-4xl font-black mt-2">{"Voucher Aktif"}</h1>
-        <p className="text-meow-gray text-sm mt-1">{"Salin kode dan pakai saat checkout."}</p>
+        <p className="text-meow-gray text-sm mt-1">Salin kode atau pilih voucher saat checkout. Maksimal satu voucher per jenis.</p>
       </div>
       <div className="space-y-3">
         {vouchers.map((v) =>
@@ -35,12 +35,14 @@ const VouchersPage = () => {
               {v.audience === 'new_member' && <p className="text-xs text-amber-700 mt-1">{"Member baru · Email terverifikasi · Transaksi pertama · Sekali per akun"}</p>}
               {v.eligibility_reason && <p className="text-xs text-red-600 mt-1">{v.eligibility_reason} <Link to="/profile" className="underline">{"Buka Profil"}</Link></p>}
               <p className="text-xs text-meow-gray">
-                <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{v.discount_type === "percent" ? `${v.discount_value}% diskon, max ${formatIDR(v.max_discount || 0)}` :
+                {v.voucher_type==='cashback'&&<span>Cashback Poin · </span>}
+                <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{v.discount_type === "percent" ? `${v.discount_value}%${v.voucher_type==='cashback'?' cashback':' diskon'}${v.max_discount!=null?`, maks ${formatIDR(v.max_discount)}`:''}` :
                 v.discount_type === "nominal" ? `Potongan ${formatIDR(v.discount_value)}` : "Gratis ongkir"}</span>
 
                 {" · Min "}<span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(v.min_purchase || 0)}</span>
               </p>
               <p className="text-xs text-meow-gray mt-1">{"Berlaku s/d "}{v.end_at.slice(0, 10)}</p>
+              {v.voucher_type==='cashback'&&<p className="text-xs text-meow-gray">Poin diterima setelah pesanan selesai · {v.cashback_expiry_days?`Berlaku ${v.cashback_expiry_days} hari`:'Berlaku selamanya'}</p>}
             </div>
             <button disabled={v.eligible === false} onClick={() => v.audience === 'new_member' && !v.claimed ? claim(v) : copyCode(v.code)} className="px-3 py-2 bg-meow-midnight text-white rounded-full text-xs font-bold flex items-center gap-1 disabled:opacity-40" data-testid={`copy-voucher-${v.code}`}>
               {v.audience === 'new_member' && !v.claimed ? "Klaim Voucher" : v.code} <Copy className="h-3 w-3" />

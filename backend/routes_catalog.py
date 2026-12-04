@@ -57,7 +57,7 @@ async def list_brands():
 
 def _to_card(p: Dict[str, Any]) -> Dict[str, Any]:
     fields = ("id", "name", "slug", "sku", "main_image", "price", "discount_price",
-              "sale_role", "variants",
+              "sale_role", "variants", "price_is_from",
               "flash_sale_price", "badges", "rating_avg", "rating_count", "sold_count",
               "brand_id", "segments", "product_type", "category_ids", "is_new_arrival",
               "new_arrival_until", "supports_try_on", "flash_sale_id", "flash_sale_item_id",

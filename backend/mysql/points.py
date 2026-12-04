@@ -139,6 +139,12 @@ async def snapshot_cashback(s, order):
 async def complete_order(s, user, order):
     from .customer_growth import queue_referral
     await queue_referral(s, user, 'first_order', order)
+    if order.payment_status=='paid' and order.status=='completed':
+        vouchers=(await s.scalars(select(m.OrderVoucher).where(m.OrderVoucher.order_id==order.id,m.OrderVoucher.voucher_type=='cashback').with_for_update())).all()
+        for voucher in vouchers:
+            if voucher.credited_at: continue
+            await credit(s,user,voucher.cashback_points,source='cashback',key='voucher-cashback:'+order.id+':'+voucher.voucher_id,expiry_days=voucher.expiry_days,rate=voucher.rate_snapshot,version=voucher.rate_version,valuation='locked',order_id=order.id,note='Cashback voucher '+voucher.code)
+            voucher.credited_at=utcnow()
     rows = (await s.scalars(select(m.PointRedemption).where(m.PointRedemption.order_id == order.id, m.PointRedemption.status == 'reserved'))).all()
     for row in rows: row.status = 'consumed'
     award = await s.get(m.CashbackAward, order.id)

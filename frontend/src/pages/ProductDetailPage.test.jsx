@@ -21,6 +21,29 @@ const bundle = (variantId, total) => ({ data: { frame: { id: "frame", variant_id
   { tier: "basic", label: "Hemat",   frame_variant_id: variantId, lens_product_name: "Lensa", lens_index_id: "index", lens_index_name: "1.56", available: true, available_stock: 10, bundle_total: total, savings: 0 },
 ] } });
 const click = async (node) => act(async () => node.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+
+test('bundle prices change with type, include the index and Frame Only does not require a package prescription',async()=>{
+  const prices=[{lens_type_id:'t1',code:'clear',name:'Clear',price:5000,discount_price:4000,is_active:true,enable_tinting:false},
+    {lens_type_id:'plain',code:'frame-only',name:'Frame Only',price:2500,discount_price:null,is_active:true,frame_only:true}];
+  const fallback=api.get.getMockImplementation();
+  api.get.mockImplementation((url,config)=>{
+    if(url==='/products/frame')return Promise.resolve({data:{product:{...product,product_type:'package',lens_type_prices:prices},breadcrumb:[],reviews:[],related:[]}});
+    if(url.endsWith('/optical-options'))return fallback(url,config).then(response=>({data:{...response.data,lens_type_prices:prices}}));
+    return fallback(url,config);
+  });
+  await mount();
+  const select=async(value)=>act(async()=>{const input=host.querySelector('[data-testid=product-lens-type]');input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));});
+  await select('clear');
+  expect(host.querySelector('[data-testid=pd-price]').textContent).toBe('Rp 4000');
+  expect(host.querySelector('[data-testid=product-lens-index]').textContent).toContain('Termasuk harga produk');
+  expect(host.querySelector('[data-testid=choose-tinting-frame]')).toBeNull();
+  await select('frame-only');
+  expect(host.querySelector('[data-testid=pd-price]').textContent).toBe('Rp 2500');
+  expect(host.querySelector('[data-testid=product-lens-index]')).toBeNull();
+  expect(host.querySelector('[data-testid=product-lens-type]')).not.toBeNull();
+  await click(host.querySelector('[data-testid=add-to-cart-btn]'));await click(host.querySelector('[data-testid=addon-skip]'));
+  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_type_id:'plain',lens_index_id:null,tinting_id:null}));
+});
 beforeEach(() => {
   jest.clearAllMocks();
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
@@ -166,7 +189,10 @@ test('tinting and notes stay in the product draft until one cart request saves t
   const fallback=api.get.getMockImplementation();
   const color={id:'black',code:'04S',name:'Black',kind:'solid',group:'fashion',hex_color:'#000000',additional_price:60000};
   api.get.mockImplementation((url,config)=>url==='/tinting'?Promise.resolve({data:{items:[color]}}):fallback(url,config));
-  await mount();await click(host.querySelector('[data-testid=choose-tinting-frame]'));
+  await mount();
+  await act(async()=>{const type=host.querySelector('[data-testid=product-lens-type]');type.value='clear';type.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>{const index=host.querySelector('[data-testid=product-lens-index]');index.value='clear161';index.dispatchEvent(new Event('change',{bubbles:true}));});
+  await click(host.querySelector('[data-testid=choose-tinting-frame]'));
   expect(document.querySelector('[role=dialog]').textContent).toContain('Black');
   await click(document.querySelector('[role=dialog] input[type=radio]'));
   expect(document.querySelector('[role=dialog]')).toBeNull();

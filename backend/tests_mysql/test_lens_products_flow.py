@@ -27,6 +27,9 @@ def client_for(user):
 async def make_offer(client,version=0,kind='clear',index='1.61',price=60000):
     result=await client.post('/api/admin/lens-products',json={'version':version,'lens_type':kind,'index_value':index,'additional_price':price})
     assert result.status_code==200,result.text
+    async with session_scope() as s:
+        category=await s.scalar(select(m.Category).where(m.Category.group_type=='lens_type',m.Category.code==kind))
+        category.enable_tinting=True  # Fixture intentionally offers tinting; new masters default off.
     return next(item for item in result.json()['items'] if item['name'].startswith({'clear':'Clear','uv420':'UV420'}[kind]) and item['index_value']==index)
 
 

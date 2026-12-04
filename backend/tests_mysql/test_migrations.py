@@ -19,6 +19,7 @@ from mysql.check_integrity import load_meowsurement_revision, load_loyalty_revis
 BACKEND = Path(__file__).resolve().parents[1]
 GROWTH_TABLES = set(load_growth_revision().TABLE_DDL)
 TINTING_TABLES = {'cart_tintings', 'order_item_tintings'}
+DECEMBER_TABLES={'product_lens_types','order_item_lens_prices','password_resets','order_vouchers'}
 
 
 def offline(*args: str) -> str:
@@ -68,7 +69,7 @@ def test_upgrade_sql_matches_committed_export_and_current_metadata():
     # The released baseline export remains frozen at 0002. New DDL has its own
     # incremental export; a fresh replay still matches all current metadata.
     assert offline("upgrade", "20261106_0002", "--sql") == stored
-    assert generated.count("CREATE TABLE ") == len(Base.metadata.tables) - len(GROWTH_TABLES | TINTING_TABLES)  # Later incremental tables.
+    assert generated.count("CREATE TABLE ") == len(Base.metadata.tables) - len(GROWTH_TABLES | TINTING_TABLES | DECEMBER_TABLES)  # Later incremental tables.
     assert "version_num='20261111_0005'" in generated
     assert not re.search(r"\bCHECK\s*\(", generated)
     assert generated.count("CREATE TRIGGER ") == 92 + len(load_meowsurement_revision().trigger_definitions()) + len(load_loyalty_revision().trigger_definitions())
@@ -81,11 +82,25 @@ def test_upgrade_sql_matches_committed_export_and_current_metadata():
     emitted = {normalize(statement) for statement in re.split(r";\s*(?:\n|$)", no_comments) if statement.strip()}
     dialect = mysql.dialect()
     for table in Base.metadata.sorted_tables:
-        if table.name in {"categories", "lens_index_types"} | GROWTH_TABLES | TINTING_TABLES: continue  # Later incremental revisions.
+        if table.name in {"categories", "lens_index_types"} | GROWTH_TABLES | TINTING_TABLES | DECEMBER_TABLES: continue  # Later incremental revisions.
         ddl = str(CreateTable(table).compile(dialect=dialect))
         for column in load_growth_revision().COLUMNS.get(table.name, ()):
             if table.name in GROWTH_TABLES: continue
             ddl = re.sub(r'(?m)^[ \t]*' + re.escape(column) + r' [^\n]*\n', '', ddl)
+        if table.name == 'cart_items':
+            ddl = re.sub(r'\s*lens_(normal|discount)_price NUMERIC\(18, 2\),', '', ddl)
+            ddl = re.sub(r'\s*lens_type_id VARCHAR\(64\) COLLATE utf8mb4_bin,', '', ddl)
+            ddl = re.sub(r',\s*CONSTRAINT fk_cart_items_lens_type_id_categories_id FOREIGN KEY\(lens_type_id\) REFERENCES categories \(id\) ON DELETE RESTRICT', '', ddl)
+        if table.name == 'vouchers':
+            ddl = re.sub(r"\s*voucher_type VARCHAR\(32\) NOT NULL DEFAULT 'discount',", '', ddl)
+            ddl = re.sub(r'\s*cashback_expiry_days INTEGER,', '', ddl)
+        if table.name == 'voucher_redemptions':
+            ddl = ddl.replace('uq_voucher_redemptions_order_id_voucher_id UNIQUE (order_id, voucher_id)','uq_voucher_redemptions_order_id UNIQUE (order_id)')
+        if table.name == 'product_reviews':
+            ddl = re.sub(r"\s*source VARCHAR\(16\) NOT NULL DEFAULT 'customer',", '', ddl)
+            ddl = re.sub(r'\s*created_by VARCHAR\(64\) COLLATE utf8mb4_bin,', '', ddl)
+            ddl = re.sub(r',\s*CONSTRAINT fk_product_reviews_created_by_users_user_id FOREIGN KEY\(created_by\) REFERENCES users \(user_id\) ON DELETE RESTRICT', '', ddl)
+            ddl = ddl.replace('user_id VARCHAR(64) COLLATE utf8mb4_bin,','user_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,')
         if table.name == 'users':
             ddl = re.sub(r',\s*CONSTRAINT uq_users_referral_code UNIQUE \(referral_code\)', '', ddl)
         if table.name == 'users':
@@ -110,6 +125,7 @@ def test_upgrade_sql_matches_committed_export_and_current_metadata():
             ddl = ddl.replace('product_id VARCHAR(64) COLLATE utf8mb4_bin,', 'product_id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,')
         assert normalize(ddl) in emitted, table.name
         for index in table.indexes:
+            if index.name == 'ix_voucher_redemptions_order_owner': continue
             if index.name == 'ix_products_admin_list': continue  # Added by 0007.
             assert normalize(str(CreateIndex(index).compile(dialect=dialect))) in emitted, index.name
 
@@ -154,7 +170,7 @@ def test_optional_point_expiry_replaces_only_game_and_cashback_guards():
 def test_downgrade_sql_drops_children_before_parents():
     generated = offline("downgrade", "20261109_0003:base", "--sql")
     statements = generated.replace("`", "")
-    positions = {name: statements.index(f"DROP TABLE {name};") for name in Base.metadata.tables if name not in set(load_loyalty_revision().ALL_TABLES) | GROWTH_TABLES | TINTING_TABLES and name != 'lens_index_types'}
+    positions = {name: statements.index(f"DROP TABLE {name};") for name in Base.metadata.tables if name not in set(load_loyalty_revision().ALL_TABLES) | GROWTH_TABLES | TINTING_TABLES | DECEMBER_TABLES and name != 'lens_index_types'}
     for table in Base.metadata.tables.values():
         if table.name not in positions: continue
         for fk in table.foreign_key_constraints:
@@ -198,6 +214,23 @@ def test_sold_adjustment_migration_is_additive_and_matches_offline_export():
     assert 'ADD COLUMN sold_count_adjustment BIGINT UNSIGNED NOT NULL DEFAULT 0' in sql
     assert not any(token in sql for token in ('UPDATE products', 'DELETE FROM', 'DROP TABLE', 'DROP COLUMN'))
     assert "version_num='20261130_0018'" in sql
+
+
+def test_storefront_updates_match_exports_and_preserve_voucher_ownership_before_removing_unique_index():
+    from mysql.check_integrity import load_storefront_update_revisions
+    previous='20261130_0018'
+    names=('019_product_lens_prices','020_password_reset','021_multi_vouchers','022_manual_reviews')
+    for revision,name in zip(load_storefront_update_revisions(),names):
+        sql=offline('upgrade',previous+':'+revision.revision,'--sql')
+        assert sql==(BACKEND/'sql'/f'{name}.sql').read_text(encoding='utf-8')
+        assert not any(token in sql for token in ('DROP TABLE','DELETE FROM','DROP COLUMN'))
+        assert f"version_num='{revision.revision}'" in sql
+        for definition in revision.trigger_definitions().values(): assert 'IS FALSE' in definition['body']
+        previous=revision.revision
+    sql=(BACKEND/'sql/021_multi_vouchers.sql').read_text(encoding='utf-8')
+    assert sql.index('CREATE INDEX ix_voucher_redemptions_order_owner')<sql.index('DROP INDEX uq_voucher_redemptions_order_id')
+    assert 'UNIQUE (order_id, voucher_id)' in sql
+    assert 'UNIQUE (order_id, voucher_type)' in sql
 
 
 def test_tinting_migration_matches_new_tables_and_keeps_order_history():

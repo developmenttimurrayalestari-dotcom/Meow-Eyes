@@ -97,6 +97,8 @@ const CartPage = () => {
                     {it.variant &&
                 <p className="text-xs text-meow-gray">{[it.variant?.["color"], it.variant?.["lens_type"]].filter(Boolean).join(" · ")}</p>
                 }
+                    {it.lens_type_price&&<p className="text-xs text-meow-mint">{it.lens_type_price.lens_type_name}{it.lens_index?' · Harga produk termasuk lensa':''}</p>}
+                    {it.configuration_error&&<p role="alert" className="text-xs text-red-700">{it.configuration_error}. Ubah pilihan produk sebelum checkout.</p>}
                     {it.lens_product &&
                 <p className="text-xs text-meow-mint mt-1">Lensa dipilih{it.lens_index ? ` · ${lensIndexLabel(it.lens_index)}` : ""}</p>
                 }

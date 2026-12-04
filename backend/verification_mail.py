@@ -23,6 +23,23 @@ def send_verification(email, token):
     url = public_frontend_url() + '/verify-email#token=' + token
     message.set_content('Verifikasi email akun Meow Eyes melalui tautan berikut:\n\n' + url +
         '\n\nTautan berlaku 30 menit dan hanya dapat digunakan sekali. Jika Anda tidak meminta verifikasi, abaikan email ini.')
+    _send_message(message)
+
+
+def send_password_reset(email, token):
+    if not ready():
+        raise HTTPException(503, 'Layanan email belum dikonfigurasi. Hubungi toko.')
+    message = EmailMessage()
+    message['Subject'] = 'Reset password akun Meow Eyes'
+    message['From'] = os.environ['SMTP_FROM_EMAIL']
+    message['To'] = email
+    message.set_content('Buat password baru melalui tautan berikut:\n\n' + public_frontend_url() +
+        '/reset-password#token=' + token + '\n\nTautan berlaku 60 menit dan hanya dapat dipakai sekali. '
+        'Jika Anda tidak meminta reset password, abaikan email ini.')
+    _send_message(message)
+
+
+def _send_message(message):
     try:
         port = int(os.getenv('SMTP_PORT', '587'))
         mode = os.getenv('SMTP_SECURITY', 'starttls').lower()

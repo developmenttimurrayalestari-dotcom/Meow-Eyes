@@ -60,7 +60,9 @@ async def optical_options(product_id: str):
         # Each new choice must identify exactly one treatment. Historical
         # surcharge rows with no/multiple types remain editable in admin.
         items=[item for item in items if len(item['lens_types'])==1 and item['lens_types'][0]['is_active']]
-        return {'items':items,
+        from mysql.product_lenses import prices_payload
+        prices=(await prices_payload(s,[product.id]))[product.id]
+        return {'lens_type_prices':prices, 'items':items,
                 'included_in_package':product.product_type=='package'}
 
 

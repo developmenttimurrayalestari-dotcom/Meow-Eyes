@@ -51,7 +51,7 @@ const ProductCard = ({ product, onWishlist }) => {
       <div className="p-4 space-y-1.5">
         <p className="font-bold text-sm md:text-base text-meow-midnight line-clamp-2 leading-tight">{product?.["name"]}</p>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <p className="font-heading font-extrabold text-meow-salmon text-base whitespace-nowrap"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(price)}</span></p>
+          <p className="font-heading font-extrabold text-meow-salmon text-base whitespace-nowrap"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{product.price_is_from?"Mulai ":""}{formatIDR(price)}</span></p>
           {(hasDiscount || hasFlash) &&
           <p className="text-xs text-meow-gray line-through whitespace-nowrap"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(product.price)}</span></p>
           }

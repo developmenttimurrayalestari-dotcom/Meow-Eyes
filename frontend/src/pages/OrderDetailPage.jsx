@@ -42,6 +42,7 @@ const OrderDetailPage = () => {
                   <img src={imageSrc(it.main_image)} alt="" className="w-16 h-16 rounded-xl object-cover" />
                   <div className="flex-1">
                     <p className="font-bold">{it.product_name}</p>
+                    {it.lens_type_price&&<p className="text-xs text-meow-mint">{it.lens_type_price.lens_type_name} · Termasuk harga produk.</p>}
                     {it.components?.filter(component=>component.lens_index_name).map(component=><p key={`lens-${component.id}`} className="text-xs text-meow-gray">Indeks lensa terpilih tersimpan pada pesanan.</p>)}
                     {it.components?.filter((c) => c.component_type === 'add_on').map((c) => <p key={c.id} className="text-xs text-meow-gray">+ {c.product_name} · {c.quantity} × <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(c.unit_price)}</span></p>)}
                     <TintingDetails tinting={it.tinting}/>
@@ -88,6 +89,7 @@ const OrderDetailPage = () => {
             <h3 className="font-heading font-extrabold text-lg mb-3">{"Ringkasan"}</h3>
             <dl className="text-sm space-y-1.5">
               <Row label={"Subtotal"} v={formatIDR(o.subtotal)} />
+              {o.vouchers?.map(voucher=><p key={voucher.voucher_id} className="text-xs">Voucher {voucher.code} · {voucher.voucher_type==='cashback'?`Cashback ${voucher.cashback_points} poin`:voucher.voucher_type==='free_shipping'?'Gratis ongkir':'Diskon'}</p>)}
               <Row label={"Voucher"} v={`-${formatIDR(o.voucher_discount)}`} />
               <Row label={`Poin (${o.points_used})`} v={`-${formatIDR(o.points_discount)}`} />
               <Row label={"Roulette"} v={`-${formatIDR(o.roulette_discount)}`} />

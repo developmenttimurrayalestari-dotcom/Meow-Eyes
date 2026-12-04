@@ -29,6 +29,7 @@ beforeEach(() => {
   }[url] }));
   api.post.mockImplementation((url) => {
     if (url === "/checkout/shipping-options") return Promise.resolve({ data: { options: [quote] } });
+    if (url === "/checkout/vouchers") return Promise.resolve({data:{vouchers:[{id:"promo",code:"PROMO",voucher_type:"discount",eligible:true}]}});
     if (url === "/checkout/preview") return Promise.resolve({ data: { subtotal: 100000, total: 110000, shipping: { cost: 10000 } } });
     return Promise.reject(new Error("Network timeout"));
   });
@@ -83,7 +84,7 @@ test("flash sale checkout disables other promotions and submits no stacked disco
   expect(host.querySelector('[data-testid="points-input"]').disabled).toBe(true);
   expect(host.textContent).toContain("Flash Sale diprioritaskan");
   const calls = api.post.mock.calls.filter(([url]) => url === "/checkout/preview");
-  expect(calls[calls.length - 1][1]).toEqual(expect.objectContaining({ voucher_code: null, use_points: 0, roulette_spin_id: null }));
+  expect(calls[calls.length - 1][1]).toEqual(expect.objectContaining({ voucher_codes: [], use_points: 0, roulette_spin_id: null }));
 });
 
 
@@ -106,7 +107,8 @@ test("checkout sends the owned shipping quote and reuses the same request key af
 test("changing a voucher blocks checkout until a fresh server price returns", async () => {
   await mountCheckout();
   let resolvePreview;
-  api.post.mockImplementation((url) => url === "/checkout/preview" ? new Promise((resolve) => { resolvePreview = resolve; }) : Promise.reject(new Error("unexpected request")));
+  const original=api.post.getMockImplementation();
+  api.post.mockImplementation((url,body) => url === "/checkout/preview" ? new Promise((resolve) => { resolvePreview = resolve; }) : original(url,body));
   await type(host.querySelector('[data-testid="voucher-input"]'), "PROMO");
   await click([...host.querySelectorAll("button")].find((button) => button.textContent === "Terapkan"));
   expect(host.querySelector('[data-testid="submit-order-btn"]').disabled).toBe(true);

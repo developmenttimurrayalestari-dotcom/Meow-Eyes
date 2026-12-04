@@ -14,6 +14,20 @@ let root,host,products;
 const makeProduct = (id,is_active=true) => ({id,name:`Frame ${id}`,sku:id,product_type:'frame',price:100,is_active,main_image:'/frame.png',variants:[]});
 const click = async node => act(async()=>node.click());
 const mount = async()=>act(async()=>root.render(<AdminProducts />));
+
+test('editing a lens price submits only writable matrix fields and retains independent type prices',async()=>{
+  products[0]={...products[0],description:'Description',lens_type_prices:[{lens_type_id:'clear',name:'Clear',code:'clear',price:5000,discount_price:4000,is_active:true,enable_tinting:true}]};
+  const fallback=api.get.getMockImplementation();
+  api.get.mockImplementation((url,config)=>url==='/admin/categories'?Promise.resolve({data:{categories:[{id:'clear',group_type:'lens_type',code:'clear',name:'Clear',is_active:true}]}}):fallback(url,config));
+  await mount();await click(host.querySelector('[data-testid=edit-a]'));
+  const form=host.querySelector('[data-testid=product-form]');
+  const price=[...form.querySelectorAll('input')].find(input=>input.labels?.[0]?.textContent.includes('Harga normal Clear'));
+  await typeInput(price,'6000');
+  await act(async()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  const body=api.put.mock.calls[0][1];
+  expect(body.lens_type_prices).toEqual([{lens_type_id:'clear',price:'6000',discount_price:4000,is_active:true}]);
+  expect(body.category_ids).toContain('clear');
+});
 const typeInput=async(node,value)=>act(async()=>{
   Object.getOwnPropertyDescriptor(node instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(node,value);
   node.dispatchEvent(new Event('input',{bubbles:true}));

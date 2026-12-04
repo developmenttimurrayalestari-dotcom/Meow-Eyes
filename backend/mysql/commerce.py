@@ -242,6 +242,8 @@ class PricedItem:
     flash_item: m.FlashSaleItem | None = None
     addons: list = field(default_factory=list)
     tinting: dict | None = None
+    lens_type_price: dict | None = None
+    configuration_error: str | None = None
 
     @property
     def tinting_price(self):
@@ -283,6 +285,9 @@ class CheckoutQuote:
     total: Decimal
     point_plan: list | None = None
     payment_mode: str = 'online'
+    vouchers: list = field(default_factory=list)
+    voucher_snapshots: list = field(default_factory=list)
+    shipping_discount: Decimal = ZERO
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -294,6 +299,10 @@ class CheckoutQuote:
             "tinting_subtotal": float(sum((item.tinting_price * item.cart.quantity for item in self.items), ZERO)),
             "voucher": row_dict(self.voucher) if self.voucher else None,
             "voucher_discount": float(self.voucher_discount),
+            "vouchers": [row_dict(row) for row in self.vouchers],
+            "shipping_discount": float(self.shipping_discount),
+            "cashback_points": sum(row["cashback_points"] for row in self.voucher_snapshots),
+            "cashback_amount": float(sum((row["cashback_amount"] for row in self.voucher_snapshots),ZERO)),
             "points_used": self.points_used, "points_discount": float(self.points_discount),
             "roulette_spin": row_dict(self.roulette) if self.roulette else None,
             "roulette_discount": float(self.roulette_discount),
@@ -376,7 +385,22 @@ async def priced_cart(
             frame_price = money(flash_item.flash_price)
         item = PricedItem(cart=cart, product=product, variant=variant,
                           frame_price=frame_price, flash_item=flash_item)
+        from .product_lenses import selection, effective_price, tinting_allowed
+        configuration_error=None
+        try: choice = await selection(s, product, cart.lens_type_id, cart.lens_index_id, lock=lock)
+        except HTTPException as exc:
+            if not skip_unavailable: raise
+            choice=None;configuration_error=str(exc.detail)
+        item.configuration_error=configuration_error
+        if choice:
+            price_row, kind = choice
+            if cart.lens_product_id: raise HTTPException(422, "Harga sudah termasuk lensa; perbarui pilihan produk")
+            item.frame_price = effective_price(price_row, flash_item, product)
+            item.lens_type_price = {"lens_type_id":kind.id, "lens_type_name":kind.name, "price":price_row.price, "discount_price":price_row.discount_price}
         item.tinting = tintings.get(cart.id)
+        if item.tinting and not await tinting_allowed(s,product,cart.lens_type_id,cart.lens_index_id):
+            if not skip_unavailable: raise HTTPException(409, "Tinting tidak diaktifkan pada Jenis Lensa ini; perbarui pilihan produk")
+            item.tinting["is_available"] = False
         if item.tinting and (not item.tinting['is_available'] or not tinting_eligible(product)):
             if not skip_unavailable:
                 raise HTTPException(409, 'Pilihan tinting tidak tersedia. Hapus atau pilih ulang warna tinting pada checkout.')
@@ -402,12 +426,14 @@ async def priced_cart(
             from .lenses import validate_index
             try:
                 lens_index = await validate_index(s, product, cart.lens_index_id, lock=lock)
-            except HTTPException:
-                if skip_unavailable:
-                    continue
-                raise
+            except HTTPException as exc:
+                if not skip_unavailable: raise
+                # Preserve an editable cart line after catalogue reclassification.
+                # Checkout still performs the strict validation above.
+                item.configuration_error=item.configuration_error or str(exc.detail)
+                lens_index=await s.get(m.LensIndex,cart.lens_index_id)
             item.lens_index = lens_index
-            item.index_surcharge = ZERO if product.product_type == 'package' else money(lens_index.additional_price)
+            item.index_surcharge = ZERO if not lens_index or choice or product.product_type == 'package' else money(lens_index.additional_price)
             item.lens_price += item.index_surcharge
         invalid_addon = False
         for addon in (a for a in addon_rows if a.cart_item_id == cart.id):
@@ -461,23 +487,8 @@ def voucher_amount(voucher: m.Voucher, subtotal: Decimal) -> tuple[Decimal, bool
 
 
 async def checkout_benefits(s, user, req, subtotal, flash_sale_exclusive, *, lock=False):
-    voucher = None
-    voucher_discount = ZERO
-    free_shipping = False
-    if req.voucher_code and not flash_sale_exclusive:
-        q = select(m.Voucher).where(m.Voucher.code == req.voucher_code.upper())
-        voucher = await s.scalar(q.with_for_update() if lock else q)
-        if voucher is None:
-            raise HTTPException(404, "Voucher tidak ditemukan")
-        from .customer_growth import voucher_eligible
-        await voucher_eligible(s, user, voucher)
-        voucher_discount, free_shipping = voucher_amount(voucher, subtotal)
-        used = await s.scalar(select(func.count()).select_from(m.VoucherRedemption).where(
-            m.VoucherRedemption.voucher_id == voucher.id, m.VoucherRedemption.user_id == user.user_id,
-            m.VoucherRedemption.status.in_(("reserved", "redeemed")),
-        ))
-        if int(used or 0) >= voucher.quota_per_user:
-            raise HTTPException(400, "Batas penggunaan voucher untuk akun ini tercapai")
+    from .vouchers import resolve
+    vouchers, voucher_discount, free_shipping = await resolve(s,user,req,subtotal,flash_sale_exclusive,lock=lock)
     roulette = None
     roulette_discount = ZERO
     if req.roulette_spin_id and not flash_sale_exclusive:
@@ -496,7 +507,7 @@ async def checkout_benefits(s, user, req, subtotal, flash_sale_exclusive, *, loc
     requested_points = integer(req.use_points or 0, "Poin", 0, 9223372036854775807)
     points_used, points_discount, point_plan = await point_quote(s, user, 0 if flash_sale_exclusive else requested_points,
         max(ZERO, subtotal - voucher_discount - roulette_discount))
-    return voucher, voucher_discount, free_shipping, roulette, roulette_discount, points_used, points_discount, point_plan
+    return vouchers, voucher_discount, free_shipping, roulette, roulette_discount, points_used, points_discount, point_plan
 
 
 async def checkout_quote(s: AsyncSession, user: m.User, req: Any, *, lock: bool = False) -> CheckoutQuote:
@@ -527,8 +538,9 @@ async def checkout_quote(s: AsyncSession, user: m.User, req: Any, *, lock: bool 
     if shipping is None:
         raise HTTPException(400, "Layanan pengiriman tidak tersedia")
     shipping_cost = money(shipping["cost"])
-    voucher, voucher_discount, free_shipping, roulette, roulette_discount, points_used, points_discount, point_plan = await checkout_benefits(
+    vouchers, voucher_discount, free_shipping, roulette, roulette_discount, points_used, points_discount, point_plan = await checkout_benefits(
         s, user, req, subtotal, flash_sale_exclusive, lock=lock)
+    original_shipping_cost=shipping_cost
     if free_shipping:
         if mode == 'cod': raise HTTPException(422, 'Promo gratis ongkir belum mendukung COD. Pilih pembayaran online.')
         shipping_cost = ZERO
@@ -544,13 +556,20 @@ async def checkout_quote(s: AsyncSession, user: m.User, req: Any, *, lock: bool 
         total = total.quantize(Decimal("1"), rounding=ROUND_HALF_UP).quantize(Decimal("0.01"))
         if total <= 0 or total >= Decimal("1000000000000"):
             raise HTTPException(422, "Total pembayaran DOKU harus Rp1 sampai Rp999.999.999.999")
+    from .vouchers import cashback_snapshot
+    snapshots=await cashback_snapshot(s,vouchers,max(ZERO,subtotal-voucher_discount-roulette_discount-points_discount))
     return CheckoutQuote(address, user, items, subtotal, weight, shipping, shipping_cost,
-                         voucher, voucher_discount, points_used, points_discount,
-                         roulette, money(roulette_discount), free_shipping, total, point_plan, mode)
+                         vouchers[0] if vouchers else None, voucher_discount, points_used, points_discount,
+                         roulette, money(roulette_discount), free_shipping, total, point_plan, mode, vouchers, snapshots, original_shipping_cost-shipping_cost)
 
 
 def checkout_identity(user_id: str, req: Any, key: str | None) -> tuple[str | None, str]:
     payload = req.model_dump(exclude={"pin"})
+    from .vouchers import codes
+    selected_codes=codes(req)
+    payload.pop('voucher_codes',None)
+    payload['voucher_code']=selected_codes[0] if len(selected_codes)==1 else None
+    if len(selected_codes)>1: payload['voucher_codes']=selected_codes
     payload["selected_item_ids"] = sorted(set(req.selected_item_ids))
     if payload.get("voucher_code"):
         payload["voucher_code"] = payload["voucher_code"].upper()
@@ -607,6 +626,8 @@ async def _save_order(s: AsyncSession, quote: CheckoutQuote, key: str | None, fi
         )
         s.add(row)
         await s.flush()
+        if item.lens_type_price:
+            s.add(m.OrderItemLensPrice(order_item_id=row.id, unit_price=item.frame_price, **item.lens_type_price))
         if item.tinting:
             from .tinting import snapshot as tinting_snapshot
             s.add(m.OrderItemTinting(order_item_id=row.id, details=tinting_snapshot(item.tinting)))
@@ -659,12 +680,13 @@ async def _save_order(s: AsyncSession, quote: CheckoutQuote, key: str | None, fi
             prescription = await copy_prescription(s, item.cart.prescription_id, order.user_id)
             s.add(m.OrderItemPrescription(order_item_id=row.id, order_id=order.id,
                                           user_id=order.user_id, prescription_id=prescription.id))
-    if quote.voucher:
-        quote.voucher.used_count += 1
-        s.add(m.VoucherRedemption(
-            id=gen_id("vcr"), voucher_id=quote.voucher.id, order_id=order.id, user_id=order.user_id,
-            discount_amount=quote.voucher_discount, status="reserved",
-        ))
+    for voucher, snapshot in zip(quote.vouchers,quote.voucher_snapshots):
+        voucher.used_count += 1
+        category=snapshot['voucher_type']
+        discount=quote.voucher_discount if category=='discount' else quote.shipping_discount if category=='free_shipping' else ZERO
+        s.add(m.VoucherRedemption(id=gen_id('vcr'),voucher_id=voucher.id,order_id=order.id,user_id=order.user_id,
+            discount_amount=discount,status='reserved'))
+        s.add(m.OrderVoucher(order_id=order.id,discount_amount=discount,**snapshot))
     if quote.roulette:
         quote.roulette.used = True
         s.add(m.RouletteRedemption(
@@ -882,10 +904,10 @@ async def _resolve_promotions(s: AsyncSession, order: m.Order, *, sold: bool, st
         if sold:
             item.sold += reservation.quantity
         reservation.status, reservation.resolved_at = status, utcnow()
-    voucher_redemption = await s.scalar(select(m.VoucherRedemption).where(
+    voucher_redemptions = (await s.scalars(select(m.VoucherRedemption).where(
         m.VoucherRedemption.order_id == order.id, m.VoucherRedemption.status == "reserved"
-    ))
-    if voucher_redemption:
+    ).order_by(m.VoucherRedemption.voucher_id))).all()
+    for voucher_redemption in voucher_redemptions:
         voucher = await s.scalar(select(m.Voucher).where(
             m.Voucher.id == voucher_redemption.voucher_id
         ).with_for_update())

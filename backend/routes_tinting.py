@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class OpticalConfiguration(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    lens_type_id: str | None = Field(default=None,max_length=64)
     lens_index_id: str | None = Field(default=None,max_length=64)
     tinting_id: str | None = Field(default=None,max_length=64)
     prescription: dict | None = None
@@ -33,7 +34,12 @@ async def configure_item(cart_item_id: str,body: OpticalConfiguration,user: User
         if cart is None: raise HTTPException(404,'Item keranjang tidak ditemukan')
         product=await s.get(m.Product,cart.product_id)
         if not product or not product.is_active or product.deleted_at: raise HTTPException(409,'Produk tidak tersedia')
-        validate_package_configuration(product,body.lens_index_id,body.prescription)
+        from mysql.product_lenses import validate_optical
+        lens_choice=await validate_optical(s,product,body.lens_type_id,body.lens_index_id,body.prescription,body.tinting_id,lock=True)
+        cart.lens_type_id=body.lens_type_id
+        cart.lens_normal_price=lens_choice[0].price if lens_choice else None
+        cart.lens_discount_price=lens_choice[0].discount_price if lens_choice else None
+        if body.lens_type_id: cart.lens_product_id=cart.lens_variant_id=None
         await validate_index(s,product,body.lens_index_id,lock=True)
         cart.variant_id=(await resolve_variant(s,product,body.variant_id or cart.variant_id)).id
         cart.quantity,cart.lens_index_id=body.quantity,body.lens_index_id
@@ -94,6 +100,9 @@ async def select_tinting(cart_item_id: str, body: TintingSelection, user: User =
             product = await s.get(m.Product, cart.product_id)
             if product is None or not eligible(product):
                 raise HTTPException(422, 'Tinting hanya tersedia untuk produk Frame, Lensa, dan Paket')
+            from mysql.product_lenses import tinting_allowed
+            if not await tinting_allowed(s, product, cart.lens_type_id, cart.lens_index_id):
+                raise HTTPException(422, 'Tinting tidak diaktifkan pada Jenis Lensa ini')
             value = await catalog(s, lock=True)
             color = next((item for item in value['items'] if item['id'] == body.tinting_id), None)
             if not color or not color['is_active'] or color['requires_sample'] or not color['hex_color']:

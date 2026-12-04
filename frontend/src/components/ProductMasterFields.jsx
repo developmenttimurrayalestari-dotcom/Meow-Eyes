@@ -15,7 +15,7 @@ export default function ProductMasterFields({ categories, brands = [], form, onC
   };
   return <section className="border rounded-2xl p-4 space-y-4" data-testid="product-master-fields">
     <div><h3 className="font-bold">{"Klasifikasi Produk"}</h3><p className="text-xs text-meow-gray mt-1">{"Pilih satu Jenis Produk dan satu Brand (opsional). Grup lain dapat dipilih lebih dari satu sesuai produk."}</p></div>
-    <div className="grid sm:grid-cols-2 gap-4">{groupedMasters(categories).map((group) => <fieldset key={group.key} className="min-w-0" data-testid={`product-master-${group.key}`}>
+    <div className="grid sm:grid-cols-2 gap-4">{groupedMasters(categories).filter(group=>group.key!=="lens_type").map((group) => <fieldset key={group.key} className="min-w-0" data-testid={`product-master-${group.key}`}>
       <legend className="text-xs font-bold mb-2">{group.label}{group.key === 'product_type' ? " (wajib)" : ""}</legend>
       <div className="flex flex-wrap gap-2">{group.items.filter((item) => item.is_active || selected.includes(item.id)).map((item) => <label key={item.id} className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-sm cursor-pointer ${selected.includes(item.id) ? 'bg-meow-salmon/10 border-meow-salmon' : 'bg-meow-bg border-transparent'}`}>
         <input type={group.key === 'product_type' ? 'radio' : 'checkbox'} name={group.key === 'product_type' ? 'master-product-type' : undefined} checked={selected.includes(item.id)} disabled={!item.is_active && !selected.includes(item.id)} onChange={() => choose(item)} />

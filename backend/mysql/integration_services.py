@@ -110,7 +110,7 @@ def shipping_fingerprint(items, address: m.Address, settings: EverproSettings, p
         "lens_id": item.lens_product.id if item.lens_product else None,
         "lens_variant_id": item.lens_variant.id if item.lens_variant else None,
         "lens_weight": item.lens_product.weight_gram if item.lens_product else None,
-        "prescription_id": item.cart.prescription_id,
+        "prescription_id": item.cart.prescription_id, "lens_type_id": item.cart.lens_type_id,
         "lens_index": {"id":item.lens_index.id,"name":item.lens_index.name,"index_value":item.lens_index.index_value} if item.lens_index else None,
         "tinting": item.tinting,
         "addons": [{'product_id': a['product'].id, 'variant_id': a['variant'].id, 'price': str(a['price']),
@@ -182,7 +182,7 @@ async def shipping_options(user_id: str, address_id: str, selected_ids: list[str
         from .customer_growth import config
         from .commerce import checkout_benefits
         req = CheckoutPreview(address_id=address_id, **{k: v for k, v in (benefits or {}).items()
-            if k in ('voucher_code', 'use_points', 'roulette_spin_id')})
+            if k in ('voucher_code', 'voucher_codes', 'use_points', 'roulette_spin_id')})
         async with session_scope() as s:
             user = await lock_user(s, user_id)
             if not (await config(s))['cod_enabled']: raise HTTPException(403, 'COD belum aktif')

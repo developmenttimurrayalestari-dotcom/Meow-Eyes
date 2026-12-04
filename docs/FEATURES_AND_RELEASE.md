@@ -1843,3 +1843,119 @@ setelah perubahan resep: ketebalan maksimum contoh berubah dari 4,45 mm
 menjadi 6,46 mm. Tidak diperlukan migrasi database, pemetaan otomatis SKU,
 atau perubahan snapshot pesanan. Terapkan backend terbaru dan build frontend,
 lalu restart backend secara manual untuk memuat perubahan Python.
+
+## Pembaruan katalog, akun, voucher, dan review — 4 Desember 2026
+
+Harga per Jenis Lensa merupakan harga produk **beserta lensa**. Pada Admin →
+Produk → Tambah/Edit, checklist Jenis Lensa sekarang disertai harga normal dan
+harga diskon masing-masing. Pilihan indeks tidak menambah biaya pada produk
+yang memakai harga ini; tinting dan Add On tetap dihitung terpisah. Katalog
+menampilkan harga mulai dari pilihan aktif termurah. Harga Flash Sale tetap
+diprioritaskan, dihitung dari harga normal pilihan tanpa menumpuk harga diskon.
+Produk tanpa relasi harga tetap memakai aturan lama. Tambahkan master bernama
+`Frame Only` bila produk juga boleh dibeli tanpa lensa; kode `frame-only`
+meniadakan kewajiban indeks dan resep, termasuk untuk produk Paket.
+
+Harga awal pilihan disimpan pada keranjang. Server memeriksa harga dan status
+terbaru saat checkout; pesanan menyimpan snapshot normal, diskon, harga dibayar,
+dan Jenis Lensa. Perubahan harga sesudah pemesanan tidak mengubah pesanan lama.
+Duplikasi produk menyalin konfigurasi harga dengan identitas produk baru.
+Keranjang yang belum menentukan Jenis Lensa setelah admin mengaktifkan matriks
+harga meminta customer memperbarui pilihannya sebelum checkout.
+
+Pada Admin → Kategori → Jenis Lensa tersedia checkbox **Aktifkan pilihan
+tinting**. Master baru memakai nilai nonaktif. Migrasi mempertahankan status
+tinting master lama agar konfigurasi yang ada tetap kompatibel. Customer hanya
+melihat pemilih tinting pada jenis yang mengaktifkannya; pergantian ke jenis
+nonaktif menghapus pilihan tinting. API menolak permintaan langsung yang
+melanggar status tersebut. Item lama yang sama sekali belum diklasifikasikan
+tetap memakai perilaku tinting sebelumnya.
+
+Login menyediakan **Lupa Password?** menuju `/forgot-password`. Tautan email
+membuka `/reset-password#token=...`; token segera dibersihkan dari address bar.
+API `/api/auth/forgot-password` selalu memberi respons umum untuk email yang
+terdaftar maupun tidak. Pengiriman memakai konfigurasi SMTP dan
+`PUBLIC_FRONTEND_URL` yang sama dengan email verifikasi. Token disimpan sebagai
+SHA-256, berlaku 60 menit, dibatasi satu penerbitan per menit per akun, dan
+hanya dapat dipakai sekali. Reset memerlukan konfirmasi password, minimal
+8 karakter dan maksimal 72 byte UTF-8, serta mencabut sesi login sebelumnya.
+
+Checkout mempertahankan input kode manual dan menambahkan jumlah voucher
+eligible serta **Pilih Voucher**. Daftar memakai master voucher aktif yang
+sama dengan halaman `/vouchers`, dengan pemeriksaan periode, kuota, minimal
+belanja, penerima referral/member baru, dan batas per customer. Voucher yang
+belum memenuhi syarat diberi alasan. Maksimal satu voucher Diskon, satu
+Cashback Poin, dan satu Gratis Ongkir dapat digunakan bersamaan. Voucher sejenis
+harus dihapus dahulu sebelum diganti. Flash Sale menonaktifkan promo lainnya.
+
+Admin → Voucher menyediakan jenis voucher dan masa berlaku poin cashback,
+termasuk checkbox **Berlaku selamanya**. Cashback voucher dihitung dari nilai
+barang setelah diskon/poin/reward, tidak termasuk ongkir. Poin dibulatkan ke
+bawah sesuai rate yang disimpan saat checkout dan diterima sekali setelah
+pesanan dibayar serta berstatus selesai. Perubahan rate atau voucher sesudah
+checkout tidak mengubah snapshot ini. Kuota setiap voucher direservasi dalam
+transaksi yang sama; pembatalan/kedaluwarsa melepaskan kuotanya kembali. Promo
+gratis ongkir tetap mengikuti batasan COD yang sudah ada. API menerima
+`voucher_codes: [...]` dan tetap mendukung `voucher_code` dari klien lama.
+
+Admin → Review → **Tambah Review** menyediakan pencarian produk, nama reviewer,
+rating 1–5, komentar, tanggal opsional, foto, dan status publikasi. Review manual
+ditandai **Ditambahkan toko**, tidak diberi status pembelian terverifikasi, dan
+tidak memerlukan order/customer. Create dan moderasi langsung menghitung ulang
+rating serta jumlah review yang dipublikasikan. Validasi pembelian pada review
+customer asli tetap berlaku.
+
+### Migrasi dan penerapan
+
+Empat migrasi tambahan berurutan: `20261204_0019` (harga/tinting),
+`20261204_0020` (reset password), `20261204_0021` (multi-voucher), dan
+`20261204_0022` (asal review). Head backend sekarang `20261204_0022`.
+Migrasi tidak menghapus produk, transaksi, atau riwayat lama. Ekspor SQL tersedia
+di `backend/sql/019_product_lens_prices.sql` sampai `022_manual_reviews.sql`.
+
+Jalankan dari direktori `backend` pada server menggunakan interpreter venv:
+
+```bash
+.venv_backend/bin/python -m alembic upgrade head
+.venv_backend/bin/python -m alembic current
+```
+
+Di Windows, ganti interpreter dengan `.venv_backend\Scripts\python.exe`.
+Setelah migrasi berhasil, restart proses backend dan sajikan build frontend
+terbaru. Implementasi ini tidak menjalankan migrasi pada database operasional
+dan tidak me-restart backend/PM2 pengguna.
+
+### Checklist pengujian
+
+1. Buka produk lama dan produk dengan beberapa harga Jenis Lensa; ubah pilihan,
+   indeks, varian, dan jumlah. Periksa harga katalog, cart, checkout, snapshot
+   order, Frame Only, Paket, serta prioritas Flash Sale. Indeks tidak ditagih dua kali.
+2. Aktif/nonaktifkan tinting pada master. Periksa form, penghapusan pilihan lama,
+   dan penolakan request API langsung untuk jenis yang nonaktif.
+3. Minta reset email terdaftar/tidak terdaftar, kirim ulang sebelum satu menit,
+   coba token kedaluwarsa/dipakai ulang, konfirmasi tidak cocok, dan login sesi
+   lama setelah reset. Pengujian otomatis SMTP memakai mock; uji pengiriman
+   SMTP aktual pada konfigurasi server penerapan.
+4. Buka pemilih voucher pada desktop/mobile, minimal belanja belum cukup,
+   kuota habis, batas akun, dan audience khusus. Terapkan kode manual yang sama
+   dengan pilihan modal; jumlah eligible dan alasan harus konsisten.
+5. Gabungkan tiga jenis voucher; tolak dua voucher sejenis. Periksa diskon,
+   ongkir, grand total, kuota saat request ulang/pembatalan/kedaluwarsa, dan
+   pemberian cashback sekali dengan rate snapshot setelah pesanan selesai.
+6. Buat review admin dengan/tanpa foto dan tanggal, ubah status, cek agregat
+   rating dan label asal. Customer biasa tidak boleh mengakses create admin
+   atau membuat review pembelian tanpa pesanan yang memenuhi syarat.
+
+Validasi: 419 tes frontend lulus. Pengujian seluruh backend menghasilkan 637
+tes lulus; setelah penyesuaian terakhir, 43 tes terkait harga, checkout,
+migrasi, dan preview lensa serta tes tambahan ekspor migrasi lulus. Build
+produksi dan app-shell offline berhasil. Audit 434 kontrol di 180 file tidak
+menemukan label yang hilang. Pemeriksaan browser desktop/mobile pada build
+produksi memakai API contoh terisolasi, tanpa membuat pesanan/pembayaran nyata,
+dan tidak menemukan exception JavaScript.
+
+Satu tes integrasi MySQL memerlukan database `test_meow_*` khusus dan tidak
+dijalankan. Dua tes keamanan symlink tidak dapat selesai karena Windows
+menolak hak pembuatan symlink (`WinError 1314`), termasuk setelah percobaan di
+luar sandbox. Pengujian fitur menggunakan database SQLite terisolasi; DDL
+MySQL diverifikasi melalui ekspor Alembic dan pemeriksaan struktur/guard.

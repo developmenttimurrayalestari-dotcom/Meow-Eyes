@@ -103,6 +103,16 @@ class UserSession(CreatedMixin, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
+class PasswordReset(CreatedMixin, Base):
+    __tablename__ = 'password_resets'
+    __table_args__ = (Index('ix_password_resets_user_date', 'user_id', 'created_at'),)
+    id: Mapped[str] = mapped_column(ID, primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ID, ForeignKey('users.user_id', ondelete='CASCADE'), nullable=False)
+    token_hash: Mapped[str] = mapped_column(TOKEN, unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
 class Address(CreatedMixin, Base):
     __tablename__ = "addresses"
     __table_args__ = (UniqueConstraint("id", "user_id"),
@@ -145,6 +155,7 @@ class Category(CreatedMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     icon: Mapped[str | None] = mapped_column(Text)
     banner_image: Mapped[str | None] = mapped_column(Text)
+    enable_tinting: Mapped[bool] = mapped_column(Boolean, server_default="0", nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     is_featured: Mapped[bool] = mapped_column(Boolean, server_default="0", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="1", nullable=False)
@@ -216,6 +227,28 @@ class ProductCategory(Base):
     __table_args__ = (Index("ix_product_categories_category", "category_id", "product_id"),)
     product_id: Mapped[str] = mapped_column(ID, ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
     category_id: Mapped[str] = mapped_column(ID, ForeignKey("categories.id", ondelete="RESTRICT"), primary_key=True)
+
+
+class ProductLensType(Base):
+    __tablename__ = "product_lens_types"
+    __table_args__ = (CheckConstraint("price >= 0 AND (discount_price IS NULL OR (discount_price >= 0 AND discount_price <= price))", name="prices"),)
+    product_id: Mapped[str] = mapped_column(ID, ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    lens_type_id: Mapped[str] = mapped_column(ID, ForeignKey("categories.id", ondelete="RESTRICT"), primary_key=True)
+    price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    discount_price: Mapped[Decimal | None] = mapped_column(MONEY)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="1", nullable=False)
+
+
+class OrderItemLensPrice(Base):
+    """Immutable all-inclusive lens choice; subsequent catalogue edits cannot reprice orders."""
+    __tablename__ = "order_item_lens_prices"
+    __table_args__ = (CheckConstraint('price >= 0 AND unit_price >= 0 AND (discount_price IS NULL OR (discount_price >= 0 AND discount_price <= price))',name='prices'),)
+    order_item_id: Mapped[str] = mapped_column(ID, ForeignKey("order_items.id", ondelete="RESTRICT"), primary_key=True)
+    lens_type_id: Mapped[str] = mapped_column(ID, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False)
+    lens_type_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    discount_price: Mapped[Decimal | None] = mapped_column(MONEY)
+    unit_price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
 
 
 class ProductVariant(UpdatedMixin, Base):
@@ -370,6 +403,9 @@ class VirtualTryOnAsset(UpdatedMixin, Base):
 
 # ----------------------- Cart and shipping quotation -----------------------
 class CartItem(UpdatedMixin, Base):
+    lens_type_id: Mapped[str | None] = mapped_column(ID, ForeignKey("categories.id", ondelete="RESTRICT"))
+    lens_normal_price: Mapped[Decimal | None] = mapped_column(MONEY)
+    lens_discount_price: Mapped[Decimal | None] = mapped_column(MONEY)
     __tablename__ = "cart_items"
     __table_args__ = (
         ForeignKeyConstraint(["product_id", "variant_id"], ["product_variants.product_id", "product_variants.id"], ondelete="RESTRICT"),
@@ -619,8 +655,11 @@ class StockMovement(CreatedMixin, Base):
 
 # ----------------------- Promotions -----------------------
 class Voucher(CreatedMixin, Base):
+    voucher_type: Mapped[str] = mapped_column(String(32), server_default='discount', nullable=False)
+    cashback_expiry_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     __tablename__ = "vouchers"
     __table_args__ = (
+        CheckConstraint("voucher_type IN ('discount','cashback','free_shipping') AND (cashback_expiry_days IS NULL OR cashback_expiry_days >= 1) AND (voucher_type <> 'cashback' OR discount_type IN ('percent','nominal'))", name='benefit'),
         CheckConstraint("discount_type IN ('percent','nominal','free_shipping')", name="type"),
         CheckConstraint("audience IN ('general','new_member','referral')", name="audience"),
         CheckConstraint("discount_value >= 0 AND min_purchase >= 0 AND (max_discount IS NULL OR max_discount >= 0)", name="amounts"),
@@ -652,14 +691,34 @@ class VoucherRedemption(CreatedMixin, Base):
         CheckConstraint("discount_amount >= 0", name="amount"),
         CheckConstraint("status IN ('reserved','redeemed','released')", name="status"),
         Index("ix_voucher_redemptions_quota", "voucher_id", "user_id", "status"),
+        UniqueConstraint('order_id', 'voucher_id'),
+        Index('ix_voucher_redemptions_order_owner','order_id','user_id'),
     )
     id: Mapped[str] = mapped_column(ID, primary_key=True, default=new_id)
     voucher_id: Mapped[str] = mapped_column(ID, ForeignKey("vouchers.id", ondelete="RESTRICT"), nullable=False)
-    order_id: Mapped[str] = mapped_column(ID, unique=True, nullable=False)
+    order_id: Mapped[str] = mapped_column(ID, nullable=False)
     user_id: Mapped[str] = mapped_column(ID, nullable=False)
     discount_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     status: Mapped[str] = mapped_column(String(16), server_default="reserved", nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class OrderVoucher(Base):
+    __tablename__ = 'order_vouchers'
+    __table_args__ = (UniqueConstraint('order_id', 'voucher_type'),
+        CheckConstraint('discount_amount >= 0 AND cashback_amount >= 0 AND cashback_points >= 0 AND rate_snapshot > 0',name='amounts'))
+    order_id: Mapped[str] = mapped_column(ID, ForeignKey('orders.id', ondelete='RESTRICT'), primary_key=True)
+    voucher_id: Mapped[str] = mapped_column(ID, ForeignKey('vouchers.id', ondelete='RESTRICT'), primary_key=True)
+    voucher_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    code: Mapped[str] = mapped_column(String(128), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(MONEY, server_default='0', nullable=False)
+    cashback_amount: Mapped[Decimal] = mapped_column(MONEY, server_default='0', nullable=False)
+    cashback_points: Mapped[int] = mapped_column(BigInteger, server_default='0', nullable=False)
+    rate_snapshot: Mapped[Decimal] = mapped_column(Numeric(18,4), nullable=False)
+    rate_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    expiry_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    credited_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class FlashSale(CreatedMixin, Base):
@@ -858,11 +917,14 @@ class ProductReview(UpdatedMixin, Base):
         CheckConstraint("order_item_id IS NULL OR order_component_id IS NULL", name="one_purchase_line"),
         CheckConstraint("(order_item_id IS NULL AND order_component_id IS NULL) OR order_id IS NOT NULL", name="line_requires_order"),
         CheckConstraint("verified_purchase = 0 OR (order_id IS NOT NULL AND (order_item_id IS NOT NULL OR order_component_id IS NOT NULL))", name="verified_purchase"),
+        CheckConstraint("(source = 'customer' AND user_id IS NOT NULL) OR (source = 'admin' AND created_by IS NOT NULL AND verified_purchase = 0 AND order_id IS NULL AND order_item_id IS NULL AND order_component_id IS NULL)", name="provenance"),
         Index("ix_product_reviews_public", "product_id", "status", "created_at", "id"),
     )
     id: Mapped[str] = mapped_column(ID, primary_key=True, default=new_id)
     product_id: Mapped[str] = mapped_column(ID, ForeignKey("products.id", ondelete="RESTRICT"), nullable=False)
-    user_id: Mapped[str] = mapped_column(ID, ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(ID, ForeignKey("users.user_id", ondelete="RESTRICT"), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), server_default='customer', nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ID, ForeignKey('users.user_id', ondelete='RESTRICT'))
     # Nullable purchase links are only for explicitly unverified legacy reviews.
     # New review services require a confirmed paid purchase and set verified=True.
     order_id: Mapped[str | None] = mapped_column(ID)

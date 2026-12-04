@@ -5,6 +5,7 @@ Persistent SQLAlchemy models, UTC datetimes and Decimal money live in mysql/mode
 """
 from __future__ import annotations
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import List, Optional, Literal, Dict, Any
 from pydantic import BaseModel, Field, EmailStr, ConfigDict, field_validator, model_validator
 from phone_identity import normalize_phone
@@ -201,6 +202,7 @@ class ProductBulkAction(BaseModel):
 
 
 class CategoryCreate(BaseModel):
+    enable_tinting: bool = False
     model_config = ConfigDict(extra="forbid")
     name: str
     slug: Optional[str] = None
@@ -233,6 +235,13 @@ class BrandCreate(BaseModel):
 
 
 # ---------- Product ----------
+class ProductLensPriceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lens_type_id: str = Field(min_length=1, max_length=64)
+    price: Decimal = Field(ge=0, le=1000000000000, decimal_places=2, allow_inf_nan=False)
+    discount_price: Optional[Decimal] = Field(default=None, ge=0, le=1000000000000, decimal_places=2, allow_inf_nan=False)
+    is_active: bool = True
+
 class ProductVariant(BaseModel):
     id: str = Field(default_factory=lambda: gen_id("var"))
     color: Optional[str] = None
@@ -246,6 +255,7 @@ class ProductVariant(BaseModel):
 
 
 class Product(BaseModel):
+    lens_type_prices: Optional[List[ProductLensPriceInput]] = None
     sale_role: Literal['main', 'add_on'] = 'main'
     id: str = Field(default_factory=lambda: gen_id("prd"))
     name: str
@@ -282,6 +292,7 @@ class Product(BaseModel):
 
 
 class ProductUpdate(BaseModel):
+    lens_type_prices: Optional[List[ProductLensPriceInput]] = None
     sold_count_adjustment: Optional[int] = Field(default=None, ge=0, le=2147483647, strict=True)
     sale_role: Optional[Literal['main', 'add_on']] = None
     name: Optional[str] = None
@@ -310,6 +321,7 @@ class ProductUpdate(BaseModel):
 
 
 class ProductCreate(BaseModel):
+    lens_type_prices: Optional[List[ProductLensPriceInput]] = None
     sold_count_adjustment: int = Field(default=0, ge=0, le=2147483647, strict=True)
     sale_role: Literal['main', 'add_on'] = 'main'
     name: str
@@ -358,6 +370,7 @@ class CartAddonCreate(BaseModel):
 
 
 class CartItemCreate(BaseModel):
+    lens_type_id: Optional[str] = Field(default=None, max_length=64)
     tinting_id: Optional[str] = Field(default=None, max_length=64)
     addons: List[CartAddonCreate] = Field(default_factory=list, max_length=30)
     product_id: str
@@ -453,6 +466,18 @@ class ShipmentLog(BaseModel):
 
 # ---------- Promo / Voucher / Flash Sale ----------
 class Voucher(BaseModel):
+    voucher_type: Literal['discount','cashback','free_shipping'] = 'discount'
+    cashback_expiry_days: Optional[int] = Field(default=None,ge=1,le=36500)
+
+    @model_validator(mode='after')
+    def valid_benefit(self):
+        if self.voucher_type=='cashback' and self.discount_type=='free_shipping': raise ValueError('Cashback harus berupa persentase atau nominal')
+        if self.voucher_type=='free_shipping': self.discount_type='free_shipping'
+        if self.discount_type=='free_shipping': self.voucher_type='free_shipping'
+        if self.discount_value<0 or (self.discount_type=='percent' and self.discount_value>100): raise ValueError('Nilai voucher tidak valid')
+        if min(self.quota,self.quota_per_user,self.min_purchase)<0 or (self.max_discount is not None and self.max_discount<0): raise ValueError('Kuota dan nominal tidak boleh negatif')
+        return self
+
     audience: Literal['general', 'new_member', 'referral'] = 'general'
     id: str = Field(default_factory=lambda: gen_id("vch"))
     code: str
@@ -564,6 +589,7 @@ class WishlistEntry(BaseModel):
 
 # ---------- Checkout payload ----------
 class CheckoutPreview(BaseModel):
+    voucher_codes: List[str] = Field(default_factory=list,max_length=3)
     payment_mode: Literal['online', 'cod'] = 'online'
     shipping_quote_id: Optional[str] = None
     address_id: str

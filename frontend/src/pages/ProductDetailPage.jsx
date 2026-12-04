@@ -45,7 +45,7 @@ const ProductDetailPage = () => {
         if(editCartId){const {data:cart}=await api.get('/cart',{signal:controller.signal});item=cart.items?.find(item=>item.id===editCartId&&item.product.id===response.product.id);if(!item)throw new Error('cart item missing');}
         if(controller.signal.aborted)return;
         setData(response);setSelectedVariant(response.product.variants?.find(variant=>variant.id===item?.variant_id)||response.product.variants?.[0]||null);
-        if(item){setQty(item.quantity);setEditItem(item);setOptical({...emptyOptical(),lens_index_id:item.lens_index?.id||'',lens_index_name:item.lens_index?.name||'',prescription:prescriptionValues(item.prescription),tinting:item.tinting||null});}
+        if(item){setQty(item.quantity);setEditItem(item);setOptical({...emptyOptical(),lens_type_id:item.lens_type_id||'',lens_index_id:item.lens_index?.id||'',lens_index_name:item.lens_index?.name||'',prescription:prescriptionValues(item.prescription),tinting:item.tinting||null});}
       }catch(err){if(!controller.signal.aborted)setError(apiError(err,'Produk atau item keranjang belum dapat dimuat.'));}
     };
     load();return()=>controller.abort();
@@ -60,12 +60,14 @@ const ProductDetailPage = () => {
   const gallery = [...new Set([p.main_image, ...(p.gallery || [])].filter(Boolean))];
   const flashAvailable = Number(p.flash_sale_available ?? (data.flash_item ? Math.max(0, Number(data.flash_item.quota) - Number(data.flash_item.sold || 0) - Number(data.flash_item.reserved || 0)) : 0));
   const hasFlash = Boolean(data.flash_item && flashAvailable >= qty);
-  const price = hasFlash ? data.flash_item.flash_price : selectedVariant?.price_override ?? p.discount_price ?? p.price;
-  const hasDiscount = p.discount_price && p.discount_price < p.price;
+  const selectedLensPrice=(p.lens_type_prices||[]).find(row=>row.lens_type_id===optical.lens_type_id);
+  const normalPrice=selectedLensPrice?.price??p.price;
+  const price = selectedLensPrice ? (hasFlash?selectedLensPrice.flash_price:selectedLensPrice.discount_price??normalPrice) : hasFlash ? p.flash_sale_price??data.flash_item.flash_price : p.price_is_from?p.discount_price??p.price:selectedVariant?.price_override??p.discount_price??p.price;
+  const hasDiscount = price < normalPrice;
   const stock = selectedVariant ? Math.max(0, (selectedVariant.stock || 0) - (selectedVariant.reserved || 0)) : 0;
-  const isPackage=p.product_type==='package';
-  const opticalEligible=isPackage||(['frame','lens'].includes(p.product_type)&&(p.sale_role||'main')==='main');
-  const incompleteLens=Boolean(optical.lens_type&&!optical.lens_index_id);
+  const isPackage=p.product_type==='package'&&!selectedLensPrice?.frame_only;
+  const opticalEligible=p.product_type==='package'||(['frame','lens'].includes(p.product_type)&&(p.sale_role||'main')==='main');
+  const incompleteLens=Boolean((optical.lens_type&&!selectedLensPrice?.frame_only&&!optical.lens_index_id)||((p.lens_type_prices||[]).length&&!optical.lens_type_id));
   const missingPackageLens=isPackage&&!optical.lens_index_id;
   const missingPackagePrescription=isPackage&&!hasOpticalPrescription(optical);
   const opticalErrors={
@@ -94,10 +96,10 @@ const ProductDetailPage = () => {
       }
       if(editCartId){
         await api.patch(`/cart/${encodeURIComponent(editCartId)}/configuration`,{variant_id:selectedVariant?.id,quantity:qty,
-          lens_index_id:optical.lens_index_id||null,prescription,tinting_id:optical.tinting?.id||null,replace_lens_product:optical.replace_lens_product});
+          lens_type_id:optical.lens_type_id||null,lens_index_id:optical.lens_index_id||null,prescription,tinting_id:optical.tinting?.id||null,replace_lens_product:optical.replace_lens_product});
       }else{
         await api.post('/cart',{product_id:p.id,variant_id:selectedVariant?.id,quantity:qty,addons,
-          ...(opticalEligible?{lens_index_id:optical.lens_index_id||null,prescription:Object.values(prescription).some(value=>value!==''&&value!=null)?prescription:null,tinting_id:optical.tinting?.id||null}:{})});
+          ...(opticalEligible?{lens_type_id:optical.lens_type_id||null,lens_index_id:optical.lens_index_id||null,prescription:Object.values(prescription).some(value=>value!==''&&value!=null)?prescription:null,tinting_id:optical.tinting?.id||null}:{})});
       }
       toast.success(editCartId?'Pilihan produk diperbarui':'Ditambahkan ke keranjang');refreshCartCount();return true;
     }catch(err){toast.error(apiError(err,'Pilihan produk belum berhasil disimpan'));return false;}
@@ -186,7 +188,7 @@ const ProductDetailPage = () => {
             <div className="flex items-baseline gap-3">
               <p className="font-heading font-black text-3xl text-meow-salmon" data-testid="pd-price"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(price)}</span></p>
               {(hasDiscount || hasFlash) &&
-              <p className="text-meow-gray line-through text-base"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(p.price)}</span></p>
+              <p className="text-meow-gray line-through text-base"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(normalPrice)}</span></p>
               }
             </div>
             {data.flash_item && <p className="text-xs text-meow-gray mt-2">{"Kuota promo tersedia: "}{flashAvailable}. {qty > flashAvailable ? "Jumlah pilihan melebihi kuota promo; harga reguler berlaku." : "Harga dan kuota diperiksa kembali saat checkout."}</p>}
@@ -276,7 +278,9 @@ const ProductDetailPage = () => {
                 )}
                   </div>
                 </div>
+                {r.source==='admin'&&<p className="text-xs text-meow-gray mt-2">Ditambahkan toko</p>}
                 <p className="text-sm text-meow-gray mt-2 leading-relaxed">{r.body}</p>
+                {r.images?.length>0&&<div className="flex flex-wrap gap-2 mt-3">{r.images.map((url,index)=><a key={url} href={imageSrc(url)} target="_blank" rel="noreferrer"><img src={imageSrc(url)} alt={`Foto review ${index+1}`} className="w-20 h-20 rounded-xl object-cover" loading="lazy"/></a>)}</div>}
               </div>
           )}
           </div>

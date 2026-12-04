@@ -61,6 +61,7 @@ async def duplicate_product(session, source, admin_id):
     for model, fields in (
         (m.ProductImage, ('image_url', 'alt_text', 'sort_order')),
         (m.ProductCategory, ('category_id',)),
+        (m.ProductLensType, ('lens_type_id', 'price', 'discount_price', 'is_active')),
         (m.ProductSegment, ('segment',)),
         (m.ProductBadge, ('badge',)),
     ):

@@ -33,7 +33,7 @@ async def _cart_payload(s, item: PricedItem) -> dict[str, Any]:
         available = min(available, addon['variant'].stock - addon['variant'].reserved)
     return {
         "id": item.cart.id, "product_id": product.id, "variant_id": variant.id,
-        "quantity": item.cart.quantity,
+        "quantity": item.cart.quantity, "lens_type_id": item.cart.lens_type_id, "lens_type_price": item.lens_type_price, "configuration_error": item.configuration_error,
         "product": {key: row_dict(product)[key] for key in (
             "id", "name", "slug", "main_image", "weight_gram", "product_type", "sale_role"
         )},
@@ -79,7 +79,9 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
         product = await s.scalar(select(m.Product).where(m.Product.id == req.product_id, m.Product.is_active.is_(True)))
         if product is None:
             raise HTTPException(404, "Produk tidak ditemukan")
-        validate_package_configuration(product, req.lens_index_id, req.prescription)
+        from mysql.product_lenses import validate_optical
+        lens_choice=await validate_optical(s, product, req.lens_type_id, req.lens_index_id, req.prescription, req.tinting_id, lock=True)
+        if req.lens_type_id and req.lens_product_id: raise HTTPException(422, "Harga sudah termasuk lensa; hapus produk lensa lama")
         variant = await resolve_variant(s, product, req.variant_id)
         addons = []
         if req.addons and product.sale_role != 'main':
@@ -107,12 +109,12 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
                 m.LensIndex.id == req.lens_index_id, m.LensIndex.is_active.is_(True)
             )) is None:
                 raise HTTPException(400, "Indeks lensa tidak tersedia")
-        if not req.lens_product_id and not req.prescription and not req.lens_index_id and not addons and not req.tinting_id:
+        if not req.lens_type_id and not req.lens_product_id and not req.prescription and not req.lens_index_id and not addons and not req.tinting_id:
             existing = await s.scalar(select(m.CartItem).where(
                 m.CartItem.user_id == user.user_id, m.CartItem.product_id == product.id,
                 m.CartItem.variant_id == variant.id, m.CartItem.lens_product_id.is_(None),
                 m.CartItem.prescription_id.is_(None),
-                m.CartItem.lens_index_id.is_(None),
+                m.CartItem.lens_index_id.is_(None), m.CartItem.lens_type_id.is_(None),
                 ~select(m.CartAddon.cart_item_id).where(m.CartAddon.cart_item_id == m.CartItem.id).exists(),
                 ~select(m.CartTinting.cart_item_id).where(m.CartTinting.cart_item_id == m.CartItem.id).exists(),
             ).order_by(m.CartItem.id).with_for_update())
@@ -128,7 +130,9 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
             id=gen_id("cit"), user_id=user.user_id, product_id=product.id,
             variant_id=variant.id, quantity=quantity, lens_product_id=req.lens_product_id,
             lens_variant_id=lens_variant.id if lens_variant else None,
-            lens_index_id=req.lens_index_id, prescription_id=prescription.id if prescription else None,
+            lens_type_id=req.lens_type_id, lens_index_id=req.lens_index_id, prescription_id=prescription.id if prescription else None,
+            lens_normal_price=lens_choice[0].price if lens_choice else None,
+            lens_discount_price=lens_choice[0].discount_price if lens_choice else None,
         )
         s.add(item)
         await s.flush()
@@ -294,6 +298,19 @@ async def list_active_vouchers(user: User | None = Depends(current_user_optional
                     except HTTPException as exc: data.update(eligible=False, eligibility_reason=str(exc.detail))
             result.append(data)
         return {"vouchers": result}
+
+
+@router.post("/checkout/vouchers")
+async def checkout_vouchers(payload: dict[str, Any], user: User = Depends(current_user)):
+    ids=payload.get("selected_item_ids") or []
+    if not isinstance(ids,list) or len(ids)>200 or any(not isinstance(value,str) or len(value)>64 for value in ids): raise HTTPException(422,"Item keranjang tidak valid")
+    async with read_session() as s:
+        from mysql.vouchers import choices
+        fresh=await s.get(m.User,user.user_id)
+        items,_=await priced_cart(s,user.user_id,ids,require_stock=False)
+        code=payload.get("code")
+        if code is not None and (not isinstance(code,str) or len(code)>128): raise HTTPException(422,"Kode voucher tidak valid")
+        return await choices(s,fresh,items,code)
 
 
 @router.post("/vouchers/validate")

@@ -1,4 +1,5 @@
 import {AdminModalBackdrop} from "../../components/AdminDialog";
+import PointExpiryField from "../../components/PointExpiryField";
 import FormField from "../../components/FormField";
 import React, { useEffect, useState } from "react";
 import { api, apiError, formatIDR } from "../../lib/api";
@@ -17,7 +18,7 @@ export const AdminVouchers = () => {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
     code: "", name: "", discount_type: "percent", discount_value: 10,
-    audience: 'general',
+    audience: 'general', voucher_type:'discount', cashback_expiry_days:null,
     min_purchase: 0, max_discount: 100000, quota: 100,
     start_at: new Date().toISOString(),
     end_at: new Date(Date.now() + 30 * 86400000).toISOString(),
@@ -58,7 +59,7 @@ export const AdminVouchers = () => {
               <tr key={v.id} className="border-t border-zinc-100" data-testid={`voucher-row-${v.code}`}>
                 <td className="px-4 py-3 font-mono">{v.code}</td>
                 <td className="px-4 py-3">{v.name}<small className="block text-meow-gray">{v.audience === 'new_member' ? 'Member Baru · Terverifikasi · 1×' : v.audience === 'referral' ? 'Reward Referral' : 'Umum'}</small></td>
-                <td className="px-4 py-3 text-xs">{v.discount_type}</td>
+                <td className="px-4 py-3 text-xs">{v.voucher_type||v.discount_type}</td>
                 <td className="px-4 py-3">{v.discount_type === "percent" ? `${v.discount_value}%` : formatIDR(v.discount_value)}</td>
                 <td className="px-4 py-3">{formatIDR(v.min_purchase || 0)}</td>
                 <td className="px-4 py-3">{v.used_count}/{v.quota}</td>
@@ -80,10 +81,12 @@ export const AdminVouchers = () => {
             <label className="block text-sm">Sasaran voucher<select aria-label="Sasaran voucher" value={form.audience} onChange={e => setForm({ ...form, audience: e.target.value })} className="block w-full mt-1 p-2 rounded-xl bg-meow-bg"><option value="general">Umum</option><option value="new_member">Member Baru (Email Verified, Transaksi Pertama, 1×)</option><option value="referral">Penerima Reward Referral</option></select></label>
             <FormField label="Kode voucher (opsional)" hint="Kode dibuat otomatis jika dikosongkan."><input placeholder="Kode (otomatis jika kosong)" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="v-code" /></FormField>
             <FormField label="Nama voucher"><input required placeholder="Nama" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="v-name" /></FormField>
+            <FormField label="Jenis voucher"><select value={form.voucher_type||'discount'} onChange={e=>setForm({...form,voucher_type:e.target.value,discount_type:e.target.value==='free_shipping'?'free_shipping':form.discount_type==='free_shipping'?'percent':form.discount_type})} className="w-full border rounded-xl p-2"><option value="discount">Diskon</option><option value="cashback">Cashback Poin</option><option value="free_shipping">Gratis Ongkir</option></select></FormField>
+            {form.voucher_type==='cashback'&&<PointExpiryField value={form.cashback_expiry_days??0} onChange={value=>setForm({...form,cashback_expiry_days:value===0?null:value})} label="Masa berlaku poin cashback"/>}
             <FormField label="Jenis potongan"><select value={form.discount_type} onChange={(e) => setForm({ ...form, discount_type: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="v-type">
               <option value="percent">Percent</option>
               <option value="nominal">Nominal</option>
-              <option value="free_shipping">Free Shipping</option>
+              {form.voucher_type==='free_shipping'&&<option value="free_shipping">Free Shipping</option>}
             </select></FormField>
             <FormField label={form.discount_type === 'percent' ? 'Persentase potongan (%)' : 'Nilai potongan (Rp)'} hint={form.discount_type === 'free_shipping' ? 'Voucher ini memberikan potongan ongkir.' : form.discount_type === 'percent' ? 'Contoh: 10 untuk potongan 10%.' : 'Masukkan nominal rupiah tanpa pemisah ribuan.'}><input type="number" placeholder="Nilai" value={form.discount_value} onChange={(e) => setForm({ ...form, discount_value: Number(e.target.value) })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
             <FormField label="Minimal belanja (Rp)" hint="Isi 0 jika tidak ada minimal belanja."><input type="number" placeholder="Min purchase" value={form.min_purchase} onChange={(e) => setForm({ ...form, min_purchase: Number(e.target.value) })} className="w-full px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>

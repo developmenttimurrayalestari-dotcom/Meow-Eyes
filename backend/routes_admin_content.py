@@ -438,6 +438,47 @@ async def rev_list(status: Optional[str] = None, admin: User = Depends(require_p
         return {"reviews": data}
 
 
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+
+
+class ManualReviewInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    product_id: str = Field(min_length=1,max_length=64)
+    user_id: str | None = Field(default=None,max_length=64)
+    user_name: str = Field(min_length=1,max_length=255)
+    rating: int = Field(ge=1,le=5,strict=True)
+    body: str = Field(min_length=1,max_length=10000)
+    images: list[str] = Field(default_factory=list,max_length=10)
+    created_at: datetime | None = None
+    status: Literal['approved','pending','hidden'] = 'approved'
+
+
+@router.post('/reviews')
+async def create_manual_review(body: ManualReviewInput, admin: User = Depends(require_permission('review.moderate'))):
+    from mysql.features import safe_web_url
+    if not body.user_name.strip() or not body.body.strip(): raise HTTPException(422,'Isi nama reviewer dan komentar')
+    if body.created_at and (body.created_at.tzinfo is None or body.created_at>utcnow()):
+        raise HTTPException(422,'Tanggal review harus menyertakan zona waktu dan tidak boleh di masa depan')
+    images=[safe_web_url(url,'Foto review',allow_http=True) for url in body.images]
+    async with session_scope() as s:
+        product=await get_or_404(s,m.Product,body.product_id,lock=True)
+        if product.deleted_at: raise HTTPException(409,'Produk sudah dihapus')
+        if body.user_id and not await s.get(m.User,body.user_id): raise HTTPException(422,'Customer tidak ditemukan')
+        row=m.ProductReview(id=m.new_id(),product_id=product.id,user_id=body.user_id,user_name=body.user_name.strip(),
+            rating=body.rating,body=body.body.strip(),status=body.status,source='admin',created_by=admin.user_id,
+            verified_purchase=False,order_id=None,order_item_id=None,order_component_id=None,
+            created_at=body.created_at or utcnow(),moderated_by=admin.user_id,moderated_at=utcnow())
+        s.add(row);await s.flush()
+        s.add_all(m.ProductReviewImage(review_id=row.id,sort_order=i,image_url=url) for i,url in enumerate(images))
+        count,average=(await s.execute(select(func.count(),func.avg(m.ProductReview.rating)).where(
+            m.ProductReview.product_id==product.id,m.ProductReview.status=='approved'))).one()
+        product.rating_count=count;product.rating_avg=Decimal(str(average or 0)).quantize(Decimal('.01'))
+        await s.flush()
+        return {'ok':True,'review':(await reviews_dict(s,[row]))[0]}
+
+
 @router.post("/reviews/{rid}/moderate")
 async def rev_moderate(rid: str, payload: Dict[str, Any], admin: User = Depends(require_permission("review.moderate"))):
     statuses = {"approve": "approved", "reject": "rejected", "hide": "hidden"}

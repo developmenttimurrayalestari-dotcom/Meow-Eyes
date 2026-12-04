@@ -12,6 +12,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AuthCallback from "./components/AuthCallback";
 
 import HomePage from "./pages/HomePage";
+import PasswordResetPage from "./pages/PasswordResetPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import VerifyEmailPage from './pages/VerifyEmailPage';
@@ -74,6 +75,8 @@ function AppRouter() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<PasswordResetPage key="forgot" />} />
+      <Route path="/reset-password" element={<PasswordResetPage key="reset" reset />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/auth/callback" element={<AuthCallback />} />

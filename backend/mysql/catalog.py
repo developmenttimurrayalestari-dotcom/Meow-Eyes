@@ -219,6 +219,9 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
         for variant in existing:
             if variant.id not in seen_ids:
                 variant.is_active = False
+    if payload.get("lens_type_prices") is not None:
+        from .product_lenses import replace_prices
+        await replace_prices(session, product, payload["lens_type_prices"])
     await session.flush()
     return product
 

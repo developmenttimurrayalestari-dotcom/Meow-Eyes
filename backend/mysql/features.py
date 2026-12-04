@@ -81,7 +81,9 @@ def effective_catalog_price(now=None):
         m.FlashSaleItem.product_id == m.Product.id, *active_flash_conditions(now)
     ).order_by(m.FlashSaleItem.flash_price, m.FlashSaleItem.id).limit(1)
         .correlate(m.Product).scalar_subquery())
-    return func.coalesce(active, m.Product.discount_price, m.Product.price)
+    normal = select(func.min(m.ProductLensType.price)).join(m.Category, m.Category.id == m.ProductLensType.lens_type_id).where(m.ProductLensType.product_id == m.Product.id, m.ProductLensType.is_active.is_(True), m.Category.is_active.is_(True)).correlate(m.Product).scalar_subquery()
+    cheapest = select(func.min(func.coalesce(m.ProductLensType.discount_price,m.ProductLensType.price))).join(m.Category, m.Category.id == m.ProductLensType.lens_type_id).where(m.ProductLensType.product_id == m.Product.id,m.ProductLensType.is_active.is_(True),m.Category.is_active.is_(True)).correlate(m.Product).scalar_subquery()
+    return func.coalesce(active * normal / func.nullif(m.Product.price,0), active, cheapest, m.Product.discount_price, m.Product.price)
 
 
 def new_arrival_conditions(now=None):
@@ -134,6 +136,19 @@ async def public_products(session, products) -> list[dict]:
             product.new_arrival_until is None or product.new_arrival_until > now))
         if item["is_new_arrival"] and "new" not in item["badges"]:
             item["badges"].append("new")
+        prices=item.get("lens_type_prices",[])
+        if prices:
+            selected=min(prices,key=lambda row: row["price"] if current else (row["discount_price"] if row["discount_price"] is not None else row["price"]))
+            item["price_is_from"]=True
+            item["legacy_price"]=float(product.price)
+            item["price"],item["discount_price"]=selected["price"],selected["discount_price"]
+            if current:
+                ratio=min(1,float(current[0].flash_price/product.price)) if product.price else 1
+                item["flash_sale_price"]=round(selected["price"]*ratio,2);item["discount_price"]=None
+                from .product_lenses import effective_price
+                from types import SimpleNamespace
+                for option in prices:
+                    option['flash_price']=float(effective_price(SimpleNamespace(price=Decimal(str(option['price']))),current[0],product))
         item["supports_try_on"] = product.product_type in TRY_ON_PRODUCT_TYPES and product.deleted_at is None and product.id in supported_ids
     return data
 

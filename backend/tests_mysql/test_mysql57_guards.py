@@ -18,13 +18,16 @@ from tests_mysql.test_schema import NOW, add, connection  # noqa: F401: reuse is
 
 
 def test_frozen_rules_cover_every_metadata_check_without_changing_literals():
+    from mysql.check_integrity import load_storefront_update_revisions
+    additive={name for revision in load_storefront_update_revisions() for rules in revision.RULES.values() for name,_,_ in rules}
+    additive.add('ck_products_sold_adjustment_nonnegative')  # Enforced natively by 0018's unsigned column.
     revision = load_revision()
     # 0012 supersedes the product-kind guard; the historical file stays frozen.
     revision.RULES['products'] = load_accessories_revision().RULES['products']
     revision.RULES.update({name: rules for name, rules in load_growth_revision().RULES.items() if name in revision.ALL_TABLES})
     expected = {str(check.name): (table.name, str(check.sqltext))
                 for table in Base.metadata.tables.values() if table.name in revision.ALL_TABLES and table.name != "categories" for check in table.constraints
-                if isinstance(check, CheckConstraint)}
+                if isinstance(check, CheckConstraint) and str(check.name) not in additive}
     actual = {}
     for table, rules in revision.RULES.items():
         if table == "categories": continue  # Replaced by frozen 0006 guards.

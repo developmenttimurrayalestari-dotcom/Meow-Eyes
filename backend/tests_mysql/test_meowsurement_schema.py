@@ -181,10 +181,12 @@ def test_new_tables_and_guard_predicates_cover_all_metadata_without_organization
     assert not set(old.ALL_TABLES).intersection(new.ALL_TABLES)
     from mysql.check_integrity import load_lens_index_types_revision, load_accessories_revision, load_growth_revision, load_tinting_revision
     growth = load_growth_revision()
-    assert set(old.ALL_TABLES).union(new.ALL_TABLES, loyalty.ALL_TABLES, load_lens_index_types_revision().ALL_TABLES, growth.TABLE_DDL, load_tinting_revision().ALL_TABLES) == set(Base.metadata.tables)
+    from mysql.check_integrity import load_storefront_update_revisions
+    additions=load_storefront_update_revisions()
+    assert set(old.ALL_TABLES).union(new.ALL_TABLES, loyalty.ALL_TABLES, load_lens_index_types_revision().ALL_TABLES, growth.TABLE_DDL, load_tinting_revision().ALL_TABLES,*(revision.ALL_TABLES for revision in additions)) == set(Base.metadata.tables)
     assert not any(name.startswith("of_") or name in {"organizations", "patients", "operators"} for name in new.ALL_TABLES)
     expected = {str(check.name): (table.name, str(check.sqltext)) for table in Base.metadata.tables.values()
-                for check in table.constraints if isinstance(check, CheckConstraint)}
+                for check in table.constraints if isinstance(check, CheckConstraint) and str(check.name)!='ck_products_sold_adjustment_nonnegative'}
     actual = {}
     old.RULES = {key:value for key,value in old.RULES.items() if key != "categories"}
     updated, flat = load_accessories_revision(), load_flat_master_revision()
@@ -194,13 +196,13 @@ def test_new_tables_and_guard_predicates_cover_all_metadata_without_organization
     from mysql.check_integrity import load_point_expiry_revision
     expiry = load_point_expiry_revision()
     loyalty.RULES = {key: value for key, value in loyalty.RULES.items() if key not in expiry.RULES}
-    for revision in (old, new, loyalty, flat, growth, expiry):
+    for revision in (old, new, loyalty, flat, growth, expiry,*additions):
         for table, rules in revision.RULES.items():
             for name, predicate, qualified in rules:
                 assert qualified.replace("NEW.", "") == predicate
                 actual[name] = (table, predicate.replace("`", ""))
     assert actual == expected
-    assert len(expected) == 149
+    assert len(expected) == 149+sum(len(rules) for revision in additions for rules in revision.RULES.values())
 
 
 def test_manual_frame_source_enforces_absent_catalog_ids(graph):

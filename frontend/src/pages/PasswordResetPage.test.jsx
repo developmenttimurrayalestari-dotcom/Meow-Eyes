@@ -1,0 +1,30 @@
+import React,{act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {MemoryRouter} from 'react-router-dom';
+import {TextEncoder} from 'util';
+import PasswordResetPage from './PasswordResetPage';
+import {api,setToken} from '../lib/api';
+const mockNavigate=jest.fn();
+jest.mock('react-router-dom',()=>({...jest.requireActual('react-router-dom'),useNavigate:()=>mockNavigate}));
+jest.mock('../lib/api',()=>({api:{post:jest.fn()},setToken:jest.fn(),apiError:(error,fallback)=>fallback}));
+let root,host;
+const type=async(node,value)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event('input',{bubbles:true}));});
+const submit=async()=>act(async()=>host.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+beforeEach(()=>{global.TextEncoder=TextEncoder;api.post.mockReset();mockNavigate.mockReset();api.post.mockResolvedValue({data:{message:'Jika email terdaftar, tautan dikirim.'}});host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);});
+afterEach(async()=>{await act(async()=>root.unmount());host.remove();window.history.replaceState({},'','/');});
+test('forgot form sends email and shows the generic response',async()=>{
+  await act(async()=>root.render(<MemoryRouter><PasswordResetPage/></MemoryRouter>));
+  await type(host.querySelector('input'),'customer@example.com');await submit();
+  expect(api.post).toHaveBeenCalledWith('/auth/forgot-password',{email:'customer@example.com'});
+  expect(host.querySelector('[role=status]').textContent).toContain('Jika email terdaftar');
+});
+test('reset removes token from the address bar, checks confirmation and redirects after success',async()=>{
+  const token='a'.repeat(43);window.history.replaceState({},'','/reset-password#token='+token);
+  await act(async()=>root.render(<MemoryRouter><PasswordResetPage reset/></MemoryRouter>));
+  expect(window.location.hash).toBe('');
+  const inputs=host.querySelectorAll('input');await type(inputs[0],'Password2026');await type(inputs[1],'Different2026');await submit();
+  expect(host.querySelector('[role=alert]').textContent).toContain('Konfirmasi');expect(api.post).not.toHaveBeenCalled();
+  await type(inputs[1],'Password2026');await submit();
+  expect(api.post).toHaveBeenCalledWith('/auth/reset-password',{token,password:'Password2026',confirm_password:'Password2026'});
+  expect(setToken).toHaveBeenCalledWith(null);expect(mockNavigate).toHaveBeenCalledWith('/login',expect.objectContaining({replace:true}));
+});

@@ -53,6 +53,11 @@ def build_demo_documents(*, include_core: bool = True, include_content: bool = T
         if "updated_at" in model.model_fields:
             values.setdefault("updated_at", stamp)
         obj = model(**values).model_dump()
+        # The frozen Mongo fixture predates product price matrices and cashback
+        # vouchers. Do not turn newly added DTO defaults into import fields.
+        if collection=='products' and obj.get('lens_type_prices') is None: obj.pop('lens_type_prices',None)
+        if collection=='vouchers' and obj.get('voucher_type')=='discount' and obj.get('cashback_expiry_days') is None:
+            obj.pop('voucher_type',None);obj.pop('cashback_expiry_days',None)
         docs[collection].append(obj)
         return obj
 

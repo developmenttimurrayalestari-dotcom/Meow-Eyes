@@ -1,3 +1,4 @@
+import CheckoutVouchers from "../components/CheckoutVouchers";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { api, apiError, formatIDR, imageSrc } from "../lib/api";
@@ -40,9 +41,9 @@ export default function CheckoutPage() {
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState("");
   const [shippingReload, setShippingReload] = useState(0);
-  const [voucher, setVoucher] = useState("");
+  const [voucher, setVoucher] = useState([]);
   const [paymentMode, setPaymentMode] = useState('online');
-  const [voucherDraft, setVoucherDraft] = useState("");
+
   const [usePoints, setUsePoints] = useState(0);
   const [pointWallet, setPointWallet] = useState(null);
   const [cashbackEvents, setCashbackEvents] = useState([]);
@@ -91,7 +92,7 @@ export default function CheckoutPage() {
 
   const flashSaleExclusive = cartItems.some((item) => item.flash_sale_active);
   const shippingRequestKey = JSON.stringify({ address_id: addressId, selected_item_ids: selectedItemIds, payment_mode: paymentMode,
-    ...(paymentMode === 'cod' ? { voucher_code: flashSaleExclusive ? null : voucher || null, use_points: flashSaleExclusive ? 0 : usePoints || 0, roulette_spin_id: flashSaleExclusive ? null : rouletteSpinId } : {}) });
+    ...(paymentMode === 'cod' ? { voucher_codes: flashSaleExclusive ? [] : voucher.map(row=>row.code), use_points: flashSaleExclusive ? 0 : usePoints || 0, roulette_spin_id: flashSaleExclusive ? null : rouletteSpinId } : {}) });
   useEffect(() => {
     const controller = new AbortController();
     setShipping(null);setShippingOptions([]);setShippingWeight(null);setShippingError("");setPreview(null);
@@ -114,7 +115,7 @@ export default function CheckoutPage() {
   const payload = useMemo(() => ({
     payment_mode: paymentMode,
     address_id: addressId, courier_code: shipping?.courier_code, service_code: shipping?.service_code,
-    shipping_quote_id: shipping?.quote_id || null, voucher_code: flashSaleExclusive ? null : voucher || null,
+    shipping_quote_id: shipping?.quote_id || null, voucher_codes: flashSaleExclusive ? [] : voucher.map(row=>row.code),
     use_points: flashSaleExclusive ? 0 : usePoints || 0, roulette_spin_id: flashSaleExclusive ? null : rouletteSpinId, selected_item_ids: selectedItemIds
   }), [addressId, shipping, voucher, usePoints, rouletteSpinId, selectedItemIds, flashSaleExclusive, paymentMode]);
   const payloadKey = JSON.stringify(payload);
@@ -189,12 +190,13 @@ export default function CheckoutPage() {
             <div className="flex-1 min-w-0 text-sm">
               <p className="font-bold">{item.product?.["name"]}</p>
               {item.addons?.map((a) => <p key={a.product_id} className="text-xs text-meow-gray">+ {a?.["name"]} · <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(a.unit_price)}</span>{" / produk"}</p>)}
+              {item.lens_type_price&&<p className="text-xs text-meow-mint">{item.lens_type_price.lens_type_name}{item.lens_index?' · Harga sudah termasuk produk dan lensa.':''}</p>}
               <TintingDetails tinting={item.tinting}/>
               <PrescriptionDetails prescription={item.prescription}/>
               <Link to={`/products/${item.product.slug}?cart_item_id=${encodeURIComponent(item.id)}`} state={{checkout_item_ids:selectedItemIds}} className="mt-2 inline-block text-xs text-meow-salmon underline">Ubah lensa, resep, atau tinting</Link>
               {(item.lens_index || item.lens_product) && <div className="text-xs text-meow-gray space-y-1 my-1" data-testid={`checkout-item-pricing-${item.id}`}>
                 <p>{item.product.product_type === 'frame' ? "Frame" : "Produk"}{item.flash_sale_active ? " (Flash Sale)" : ""}: <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.frame_price)}</span>{" / produk"}</p>
-                <p>Lensa{item.lens_index ? ` · ${lensIndexLabel(item.lens_index)}` : ""}: <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.lens_price)}</span>{item.product.product_type === 'package' ? " (termasuk harga paket)" : " / produk"}</p>
+                <p>Lensa{item.lens_index ? ` · ${lensIndexLabel(item.lens_index)}` : ""}: <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.lens_price)}</span>{item.lens_type_price||item.product.product_type === 'package' ? " (termasuk harga produk)" : " / produk"}</p>
               </div>}
               <p>{item.quantity} × <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(item.unit_price)}</span></p>
             </div>
@@ -232,8 +234,7 @@ export default function CheckoutPage() {
 
         <section className="bg-white rounded-3xl p-5 md:p-6 space-y-4" data-testid="promo-section">
           <h2 className="font-heading font-extrabold text-xl flex items-center gap-2"><Ticket className="h-5 w-5 text-meow-amber" />{"Promo & Reward"}</h2>
-          {flashSaleExclusive && <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{"Flash Sale diprioritaskan. Voucher, poin, dan reward roulette tidak dapat digabung pada checkout ini."}</p>}<label className="block text-xs font-bold">{"Kode voucher"}<div className="flex gap-2 mt-1"><input value={voucherDraft} disabled={submitting || flashSaleExclusive} onChange={(event) => setVoucherDraft(event.target.value.toUpperCase())} placeholder={"Masukkan kode voucher"} className="min-w-0 flex-1 px-3 py-2 rounded-xl bg-meow-bg border border-meow-midnight/10" data-testid="voucher-input" /><button type="button" disabled={submitting || flashSaleExclusive} onClick={() => setVoucher(voucherDraft.trim())} className="btn-secondary text-xs py-2 px-4">{"Terapkan"}</button></div></label>
-          {voucher && <p className="text-xs">{"Voucher: "}{voucher} <button type="button" onClick={() => {setVoucher("");setVoucherDraft("");}} className="ml-2 underline">{"Hapus"}</button></p>}
+          {flashSaleExclusive && <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{"Flash Sale diprioritaskan. Voucher, poin, dan reward roulette tidak dapat digabung pada checkout ini."}</p>}<CheckoutVouchers selectedIds={selectedItemIds} selected={voucher} onChange={setVoucher} disabled={submitting||flashSaleExclusive}/>
           <label className="block text-xs font-bold"><span className="flex items-center gap-1"><Coins className="h-3 w-3" />{"Pakai Poin · Saldo "}{pointWallet?.balance ?? user.points_balance ?? 0}{" · rate mengikuti setiap perolehan"}</span><input type="number" min="0" max={pointWallet?.balance ?? user.points_balance ?? 0} step="1" disabled={submitting || flashSaleExclusive} value={flashSaleExclusive ? 0 : usePoints} onChange={(event) => setUsePoints(Math.min(pointWallet?.balance ?? user.points_balance ?? 0, Math.max(0, Math.floor(Number(event.target.value) || 0))))} className="w-full mt-1 px-3 py-2 rounded-xl bg-meow-bg border border-meow-midnight/10" data-testid="points-input" /></label>
           {!!cashbackEvents.length && <p className="text-xs rounded-xl bg-teal-50 p-3">{"Event "}{cashbackEvents[0]?.["name"]}{": cashback "}{cashbackEvents[0].percent}{"% dalam bentuk poin setelah pesanan selesai. Poin berlaku "}{cashbackEvents[0].expiry_days}{" hari dan memakai rate yang dikunci pada pesanan."}</p>}
           {!!availableRewards.length && <label className="block text-xs font-bold">{"Reward Roulette"}<select value={flashSaleExclusive ? "" : rouletteSpinId || ""} disabled={submitting || flashSaleExclusive} onChange={(event) => setRouletteSpinId(event.target.value || null)} className="w-full mt-1 px-3 py-2 rounded-xl bg-meow-bg"><option value="">{"Tidak digunakan"}</option>{availableRewards.map((reward) => <option key={reward.id} value={reward.id}>{reward.reward_label}</option>)}</select></label>}
@@ -251,6 +252,8 @@ export default function CheckoutPage() {
           {addonSubtotal > 0 && <Row label={"Add On"} testId="checkout-addon-subtotal" value={validPreview ? formatIDR(addonSubtotal) : '—'} />}
           {cartItems.some(item=>item.tinting) && <Row label="Tinting" testId="checkout-tinting-subtotal" value={validPreview ? formatIDR(tintingSubtotal) : '—'} />}
           <Row label={"Subtotal"} value={validPreview ? formatIDR(preview.subtotal) : "—"} />
+          {validPreview&&preview.cashback_points>0&&<p className="text-xs text-green-800">Cashback voucher: {preview.cashback_points} poin (senilai {formatIDR(preview.cashback_amount)}), diterima setelah pesanan selesai.</p>}
+          {validPreview&&preview.shipping_discount>0&&<Row label="Potongan Ongkir" value={`−${formatIDR(preview.shipping_discount)}`} />}
           <Row label={"Voucher"} value={validPreview ? `−${formatIDR(preview.voucher_discount)}` : "—"} />
           <Row label={"Poin"} value={validPreview ? `−${formatIDR(preview.points_discount)}` : "—"} />
           <Row label={"Reward Roulette"} value={validPreview ? `−${formatIDR(preview.roulette_discount)}` : "—"} />

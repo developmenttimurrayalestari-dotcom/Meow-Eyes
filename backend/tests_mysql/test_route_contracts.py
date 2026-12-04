@@ -38,7 +38,7 @@ def test_original_routes_are_preserved_except_replaced_google_broker():
 def test_no_mongo_driver_or_document_queries_in_runtime():
     runtime = list(BACKEND.glob("*.py")) + list((BACKEND / "mysql").rglob("*.py")) + list((BACKEND / "integrations").rglob("*.py"))
     for path in runtime:
-        module = ast.parse(path.read_text())
+        module = ast.parse(path.read_text(encoding='utf-8'))
         for node in ast.walk(module):
             if isinstance(node, ast.Import):
                 assert not any(a.name.split(".")[0] in {"motor", "pymongo"} for a in node.names), path

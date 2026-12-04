@@ -117,6 +117,9 @@ async def products_dict(session: AsyncSession, products: Iterable[m.Product],
         for child in (await session.scalars(select(cls).where(cls.product_id.in_(ids))
                                             .order_by(cls.product_id, ordering))).all():
             result[child.product_id][key].append(getattr(child, attr))
+    from .product_lenses import prices_payload
+    pricing = await prices_payload(session, ids, private=include_inactive_variants)
+    for pid in ids: result[pid]["lens_type_prices"] = pricing[pid]
     return [result[p.id] for p in products]
 
 
@@ -134,6 +137,7 @@ async def order_dict(session: AsyncSession, order: m.Order, *, private_lenses=Fa
         m.OrderItemComponent.order_id == order.id).order_by(
             m.OrderItemComponent.sort_order, m.OrderItemComponent.id))).all())
     result["items"] = [row_dict(it) for it in items]
+    result["vouchers"] = [row_dict(row) for row in (await session.scalars(select(m.OrderVoucher).where(m.OrderVoucher.order_id==order.id).order_by(m.OrderVoucher.voucher_type))).all()]
     by_id = {it["id"]: it for it in result["items"]}
     for it in by_id.values():
         it["components"] = []
@@ -146,6 +150,9 @@ async def order_dict(session: AsyncSession, order: m.Order, *, private_lenses=Fa
     if by_id:
         for tinting in (await session.scalars(select(m.OrderItemTinting).where(m.OrderItemTinting.order_item_id.in_(by_id)))).all():
             by_id[tinting.order_item_id]['tinting'] = tinting.details
+    if by_id:
+        for price in (await session.scalars(select(m.OrderItemLensPrice).where(m.OrderItemLensPrice.order_item_id.in_(by_id)))).all():
+            by_id[price.order_item_id]["lens_type_price"] = row_dict(price)
     for link in (await session.scalars(select(m.OrderItemPrescription).where(
             m.OrderItemPrescription.order_id == order.id))).all():
         from .commerce import prescription_payload

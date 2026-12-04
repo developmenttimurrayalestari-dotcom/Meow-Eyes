@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api, apiError, formatIDR } from "../../lib/api";
 import { Plus, Edit2, Trash2, Search, Power, Ruler, Copy } from "lucide-react";
 import { toast } from "sonner";
+import ProductLensPrices from "../../components/ProductLensPrices";
 import ProductMasterFields from "../../components/ProductMasterFields";
 import { productMasterIds } from "../../lib/masterCategories";
 import ImagePicker from "../../components/ImagePicker";
@@ -190,6 +191,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     sold_count_adjustment: product.sold_count_adjustment ?? 0,
     primary_category_id: product.primary_category_id,
     category_ids: product.category_ids || [],
+    lens_type_prices: product.lens_type_prices || [],
     brand_id: product.brand_id,
     segments: product.segments || [],
     main_image: product.main_image,
@@ -203,7 +205,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     name: "", sku: "", description: "", product_type: "frame",
     sale_role: 'main',
     price: 0, discount_price: null, weight_gram: 100, sold_count_adjustment: 0,
-    primary_category_id: null, category_ids: [],
+    primary_category_id: null, category_ids: [], lens_type_prices: [],
     brand_id: null, segments: ["Unisex"],
     main_image: "https://images.unsplash.com/photo-1772009288423-96090d2998c7?w=900",
     gallery: [], variants: [{ color: "Hitam", color_hex: "#0B192C", sku: `ME-NEW-${Date.now()}`, stock: 0, is_active: true }],
@@ -216,7 +218,8 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     if (!Number.isInteger(form.sold_count_adjustment) || form.sold_count_adjustment < 0 || form.sold_count_adjustment > 2147483647) { toast.error('Pertambahan QTY Terjual harus berupa bilangan bulat antara 0 dan 2.147.483.647.'); return; }
     try {
       const categoryIds = productMasterIds(form, categories);
-      const payload = { ...form, category_ids: categoryIds, primary_category_id: null,
+      const lensPrices=form.lens_type_prices?.map(({lens_type_id,price,discount_price,is_active})=>({lens_type_id,price,discount_price,is_active}));
+      const payload = { ...form, lens_type_prices:lensPrices, category_ids: categoryIds, primary_category_id: null,
         segments: categories.filter(item => item.group_type === 'gender' && categoryIds.includes(item.id)).map(item => item.name) };
       if (!payload.sku) delete payload.sku;
       if (isEdit) {
@@ -257,6 +260,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
           <p className="text-xs text-meow-gray" data-testid="pf-sold-total">Terjual dari transaksi: {Number(product?.sold_count || 0).toLocaleString('id-ID')} · Ditampilkan ke pelanggan: {(Number(product?.sold_count || 0) + Number(form.sold_count_adjustment || 0)).toLocaleString('id-ID')}</p>
         </section>
         <ProductMasterFields categories={categories} brands={brands} form={form} onChange={setForm} />
+        <ProductLensPrices categories={categories} form={form} onChange={setForm} />
         <label className="block text-sm font-semibold">Klasifikasi penjualan<select aria-label="Klasifikasi penjualan" value={form.sale_role} onChange={e => setForm({ ...form, sale_role: e.target.value })} className="mt-1 block w-full px-3 py-2 rounded-xl bg-meow-bg"><option value="main">Main Product</option><option value="add_on">Add On</option></select><small className="block font-normal text-meow-gray mt-1">Add On dapat dipilih sebagai pelengkap produk utama.</small></label>
         <ImagePicker
           label="Gambar Utama Produk"

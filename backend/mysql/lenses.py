@@ -5,9 +5,9 @@ from . import models as m
 from .api import row_dict
 
 
-def validate_package_configuration(product, index_id, prescription):
+def validate_package_configuration(product, index_id, prescription, *, frame_only=False):
     """Require a lens choice and meaningful prescription for a package purchase."""
-    if product.product_type != 'package':
+    if product.product_type != 'package' or frame_only:
         return
     if not index_id:
         raise HTTPException(422, 'Produk Paket wajib memilih jenis dan indeks lensa terlebih dahulu.')
@@ -42,7 +42,7 @@ async def indexes_payload(s, indexes, *, private=False):
             .order_by(m.Category.sort_order, m.Category.id))).all()
         for index_id, category in rows:
             result[index_id]['lens_type_ids'].append(category.id)
-            result[index_id]['lens_types'].append({'id': category.id, 'code': category.code, 'name': category.name, 'is_active': category.is_active})
+            result[index_id]['lens_types'].append({'id': category.id, 'code': category.code, 'name': category.name, 'is_active': category.is_active, 'enable_tinting': category.enable_tinting})
     if not private:
         for row in result.values():
             row['name']=f"Indeks {row['index_value']}"

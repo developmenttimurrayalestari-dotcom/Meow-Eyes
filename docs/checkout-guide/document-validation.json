@@ -1,0 +1,187 @@
+{
+  "file": "Panduan_Checkout_Produk_Meow_Eyes.docx",
+  "steps": 14,
+  "screenshots": 19,
+  "embedded_images": 20,
+  "expected_pages": 17,
+  "example_total": 648000,
+  "demo_only": true,
+  "size_bytes": 877273,
+  "actual_pages": 17,
+  "rendered_with": "Microsoft Word",
+  "pdf_size_bytes": 806732,
+  "word_sha256": "c03c74c9735971789c907c51813a8b9a2ef7be95240ff82d888a05ac2c2eb467",
+  "external_references": [],
+  "page_checks": [
+    {
+      "page": 1,
+      "characters": 768,
+      "images": 1,
+      "last_lines": [
+        "Format Word dapat diedit. Seluruh screenshot disimpan di dalam dokumen sehingga tetap terlihat saat dokumen dibagikan. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 2,
+      "characters": 1414,
+      "images": 0,
+      "last_lines": [
+        "Tidak semua tambahan wajib dipilih. Tinting, Add On, preview, voucher, dan penggunaan poin bersifat opsional. Nama menu dapat mengikuti pengaturan bahasa dan konfigurasi toko. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 3,
+      "characters": 625,
+      "images": 1,
+      "last_lines": [
+        "Pilih produk dari katalog · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 4,
+      "characters": 631,
+      "images": 1,
+      "last_lines": [
+        "Periksa produk, varian, jumlah dan harga · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 5,
+      "characters": 1035,
+      "images": 2,
+      "last_lines": [
+        "Screenshot aplikasi dengan data contoh. Gunakan Zoom di Word bila perlu membaca gambar lebih besar. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 6,
+      "characters": 676,
+      "images": 1,
+      "last_lines": [
+        "Pilih warna tinting (opsional) · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 7,
+      "characters": 711,
+      "images": 1,
+      "last_lines": [
+        "Tambahkan pelengkap atau lanjut tanpa Add On · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 8,
+      "characters": 665,
+      "images": 1,
+      "last_lines": [
+        "Periksa dan pilih item yang akan dibayar · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 9,
+      "characters": 718,
+      "images": 1,
+      "last_lines": [
+        "Periksa rincian produk dan resep · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 10,
+      "characters": 886,
+      "images": 2,
+      "last_lines": [
+        "Screenshot aplikasi dengan data contoh. Gunakan Zoom di Word bila perlu membaca gambar lebih besar. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 11,
+      "characters": 867,
+      "images": 2,
+      "last_lines": [
+        "Screenshot aplikasi dengan data contoh. Gunakan Zoom di Word bila perlu membaca gambar lebih besar. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 12,
+      "characters": 784,
+      "images": 1,
+      "last_lines": [
+        "Pilih jenis pengiriman dan lihat total berat · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 13,
+      "characters": 960,
+      "images": 2,
+      "last_lines": [
+        "Screenshot aplikasi dengan data contoh. Gunakan Zoom di Word bila perlu membaca gambar lebih besar. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 14,
+      "characters": 864,
+      "images": 2,
+      "last_lines": [
+        "Screenshot aplikasi dengan data contoh. Gunakan Zoom di Word bila perlu membaca gambar lebih besar. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 15,
+      "characters": 831,
+      "images": 1,
+      "last_lines": [
+        "Lanjutkan pembayaran melalui DOKU · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 16,
+      "characters": 740,
+      "images": 1,
+      "last_lines": [
+        "Pastikan pembayaran terkonfirmasi · Screenshot aplikasi dengan data contoh. ",
+        " ",
+        " "
+      ]
+    },
+    {
+      "page": 17,
+      "characters": 1417,
+      "images": 0,
+      "last_lines": [
+        "Ikuti status pada halaman pesanan. Periksa pesanan yang sudah ada sebelum membuat pesanan baru. ",
+        "Panduan ini berakhir ketika pembayaran online terkonfirmasi. Persiapan lensa dan pengiriman dipantau melalui Lihat Detail Pesanan; COD dibayar kepada kurir sesuai informasi ",
+        "pesanan. "
+      ]
+    }
+  ]
+}

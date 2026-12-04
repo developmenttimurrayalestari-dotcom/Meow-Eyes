@@ -1,6 +1,6 @@
 """Authentication routes backed by relational users, permissions and sessions."""
 from __future__ import annotations
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +19,36 @@ from auth import authenticated_user
 from mysql import customer_growth as growth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+from pydantic import BaseModel, EmailStr, Field
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(PasswordSetupRequest):
+    token: str = Field(min_length=32, max_length=128, pattern=r'^[A-Za-z0-9_-]+$')
+
+
+@router.post('/forgot-password')
+async def forgot_password(req: ForgotPasswordRequest, background: BackgroundTasks, response: Response):
+    from mysql.password_reset import issue_reset, MESSAGE
+    from verification_mail import ready
+    if not ready(): raise HTTPException(503, 'Layanan email belum tersedia. Hubungi toko.')
+    response.headers['Cache-Control']='no-store'
+    background.add_task(issue_reset,str(req.email).strip().lower())
+    return {'ok':True,'message':MESSAGE}
+
+
+@router.post('/reset-password')
+async def reset_password(req: ResetPasswordRequest, response: Response):
+    from mysql.password_reset import reset_password as apply_reset
+    await apply_reset(req.token,req.password)
+    response.headers['Cache-Control']='no-store'
+    response.delete_cookie('session_token',path='/')
+    return {'ok':True,'message':'Password berhasil diperbarui. Silakan masuk kembali.'}
 
 
 def _set_cookie(resp: Response, token: str) -> None:

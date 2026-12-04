@@ -1,0 +1,161 @@
+{
+  "scope": "Real UI built from the repository; all API responses are isolated demonstration data. No production order or payment was created.",
+  "captured_on": "2026-12-03",
+  "confirmations_in_demo": 1,
+  "uncaught_errors": [],
+  "example_total": 648000,
+  "screenshots": [
+    {
+      "name": "01-pilih-produk",
+      "title": "Pilih produk dari katalog",
+      "file": "screenshots/01-pilih-produk.png",
+      "page": "/shop-now",
+      "width": 1256,
+      "height": 760
+    },
+    {
+      "name": "02-detail-produk",
+      "title": "Periksa produk, varian, jumlah dan harga",
+      "file": "screenshots/02-detail-produk.png",
+      "page": "/products/meow-eyes-classic",
+      "width": 1256,
+      "height": 740
+    },
+    {
+      "name": "03-lensa-resep",
+      "title": "Pilih lensa, resep Profil, atau catatan",
+      "file": "screenshots/03-lensa-resep.png",
+      "page": "/products/meow-eyes-classic",
+      "width": 507.828125,
+      "height": 550
+    },
+    {
+      "name": "03b-upload-resep",
+      "title": "Alternatif: upload foto resep yang jelas",
+      "file": "screenshots/03b-upload-resep.png",
+      "page": "/products/meow-eyes-classic",
+      "width": 478,
+      "height": 244
+    },
+    {
+      "name": "04-tinting",
+      "title": "Pilih warna tinting (opsional)",
+      "file": "screenshots/04-tinting.png",
+      "page": "/products/meow-eyes-classic",
+      "width": 920,
+      "height": 800
+    },
+    {
+      "name": "05-add-on",
+      "title": "Tambahkan pelengkap atau lanjut tanpa Add On",
+      "file": "screenshots/05-add-on.png",
+      "page": "/products/meow-eyes-classic",
+      "width": 696,
+      "height": 517
+    },
+    {
+      "name": "06-keranjang",
+      "title": "Periksa dan pilih item yang akan dibayar",
+      "file": "screenshots/06-keranjang.png",
+      "page": "/cart",
+      "width": 1256,
+      "height": 424
+    },
+    {
+      "name": "07-checkout-produk",
+      "title": "Periksa rincian produk dan resep",
+      "file": "screenshots/07-checkout-produk.png",
+      "page": "/checkout",
+      "width": 820,
+      "height": 546
+    },
+    {
+      "name": "08-preview-kacamata",
+      "title": "Buka Preview Hasil Jadi Kacamata Anda",
+      "file": "screenshots/08-preview-kacamata.png",
+      "page": "/checkout",
+      "width": 920,
+      "height": 900
+    },
+    {
+      "name": "09-preview-lensa",
+      "title": "Sembunyikan frame untuk melihat lensa saja",
+      "file": "screenshots/09-preview-lensa.png",
+      "page": "/checkout",
+      "width": 920,
+      "height": 900
+    },
+    {
+      "name": "10-alamat-tersimpan",
+      "title": "Pilih alamat penerima",
+      "file": "screenshots/10-alamat-tersimpan.png",
+      "page": "/checkout",
+      "width": 820,
+      "height": 180
+    },
+    {
+      "name": "11-form-alamat",
+      "title": "Isi alamat menggunakan pilihan wilayah",
+      "file": "screenshots/11-form-alamat.png",
+      "page": "/checkout",
+      "width": 772,
+      "height": 595
+    },
+    {
+      "name": "12-pengiriman",
+      "title": "Pilih jenis pengiriman dan lihat total berat",
+      "file": "screenshots/12-pengiriman.png",
+      "page": "/checkout",
+      "width": 820,
+      "height": 340
+    },
+    {
+      "name": "13-metode-bayar",
+      "title": "Pilih Bayar Online atau COD yang tersedia",
+      "file": "screenshots/13-metode-bayar.png",
+      "page": "/checkout",
+      "width": 826.65625,
+      "height": 184
+    },
+    {
+      "name": "14-voucher-poin",
+      "title": "Gunakan promo dan poin bila memenuhi syarat",
+      "file": "screenshots/14-voucher-poin.png",
+      "page": "/checkout",
+      "width": 820,
+      "height": 282
+    },
+    {
+      "name": "15-pin",
+      "title": "Masukkan PIN transaksi enam digit",
+      "file": "screenshots/15-pin.png",
+      "page": "/checkout",
+      "width": 820,
+      "height": 220
+    },
+    {
+      "name": "16-ringkasan",
+      "title": "Periksa total dan buat pesanan",
+      "file": "screenshots/16-ringkasan.png",
+      "page": "/checkout",
+      "width": 413.34375,
+      "height": 525
+    },
+    {
+      "name": "17-pembayaran",
+      "title": "Lanjutkan pembayaran melalui DOKU",
+      "file": "screenshots/17-pembayaran.png",
+      "page": "/payment/DEMO-20261203-001",
+      "width": 792,
+      "height": 636
+    },
+    {
+      "name": "18-pembayaran-berhasil",
+      "title": "Pastikan pembayaran terkonfirmasi",
+      "file": "screenshots/18-pembayaran-berhasil.png",
+      "page": "/payment/DEMO-20261203-001",
+      "width": 792,
+      "height": 476
+    }
+  ]
+}

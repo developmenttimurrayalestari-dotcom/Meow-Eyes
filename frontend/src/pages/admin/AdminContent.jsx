@@ -1,4 +1,5 @@
 import {AdminModalBackdrop} from "../../components/AdminDialog";
+import AdminCreateReview from "../../components/AdminCreateReview";
 import FormField from "../../components/FormField";
 import { Navigate } from 'react-router-dom';
 import React, { useCallback, useEffect, useState } from "react";
@@ -187,6 +188,7 @@ export const AdminKnowledge = () => {
 
 // ---------- Admin Reviews ----------
 export const AdminReviewsMod = () => {
+  const [creating,setCreating]=useState(false);
   const [reviews, setReviews] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [tab, setTab] = useState("all");
@@ -202,7 +204,8 @@ export const AdminReviewsMod = () => {
   };
   return (
     <div data-testid="admin-reviews">
-      <h1 className="font-heading text-3xl font-black mb-4">Moderasi Review</h1>
+      <div className="flex justify-between gap-4 mb-4"><h1 className="font-heading text-3xl font-black">Moderasi Review</h1><button type="button" className="btn-primary" onClick={()=>setCreating(true)}>Tambah Review</button></div>
+      {creating&&<AdminCreateReview onClose={()=>setCreating(false)} onSaved={()=>{setCreating(false);toast.success("Review disimpan");load();}}/>}
       {analytics && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           {["total", "pending", "approved", "rejected"].map((k) => (
@@ -225,7 +228,7 @@ export const AdminReviewsMod = () => {
           <div key={r.id} className="bg-white rounded-3xl p-4 border border-zinc-200" data-testid={`review-row-${r.id}`}>
             <div className="flex justify-between items-start">
               <div>
-                <p className="font-bold">{r.user_name} · ⭐ {r.rating}/5</p>
+                <p className="font-bold">{r.source==='admin'&&<span className="block text-xs text-meow-gray">Ditambahkan toko</span>}{r.user_name} · ⭐ {r.rating}/5</p>
                 <p className="text-xs text-meow-gray">{r.product_name} · {r.created_at?.slice(0, 10)}</p>
               </div>
               <span className={`text-xs px-2 py-0.5 rounded-full ${r.status === "approved" ? "bg-meow-mint/20 text-meow-mint" : r.status === "pending" ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-500"}`}>{r.status}</span>
