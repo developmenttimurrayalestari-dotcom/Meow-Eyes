@@ -5,7 +5,7 @@ import FormField from './FormField';
 import TintingSwatch, { TintingDetails, TINTING_GROUPS } from './TintingSwatch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 
-export function TintingPicker({ item, colors, load, loading, loadError, onSaved, onDirtyChange, disabled, onSelect }) {
+export function TintingPicker({ item, colors, load, loading, loadError, onSaved, onDirtyChange, disabled, onSelect, compact = false }) {
   const [open,setOpen]=useState(false), [search,setSearch]=useState(''), [kind,setKind]=useState(''), [group,setGroup]=useState('');
   const [busy,setBusy]=useState(false), [error,setError]=useState(''), [pending,setPending]=useState(undefined);
   const current = pending === undefined ? item.tinting?.id || null : pending;
@@ -26,15 +26,15 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
     {busy && <p role="status" className="text-xs">Menyimpan pilihan tinting…</p>}
     {error && <div role="alert" className="text-sm text-red-600 space-y-2"><p>{error}</p><div className="flex gap-4"><button type="button" onClick={()=>save(pending)} disabled={disabled || busy} className="underline">Coba simpan lagi</button><button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="underline flex items-center gap-1"><X size={13}/>Tanpa tinting</button></div></div>}
   </>;
-  return <div className="rounded-2xl border border-meow-midnight/10 p-4 space-y-3" data-testid={`tinting-${item.id}`}>
-    <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-sm">{item.product.name}</h3>
+  return <div className={compact ? 'space-y-2' : 'rounded-2xl border border-meow-midnight/10 p-4 space-y-3'} data-testid={`tinting-${item.id}`}>
+    {!compact && <><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-sm">{item.product.name}</h3>
       <p className="text-xs text-meow-gray">{item.quantity > 1 ? `Satu warna berlaku untuk seluruh ${item.quantity} produk pada baris ini.` : 'Pilih satu warna tinting untuk produk ini (opsional).'}</p>
     </div>{item.tinting && <button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="shrink-0 text-xs text-red-600 underline" aria-label={`Hapus tinting ${item.product.name}`}>Hapus tinting</button>}</div>
-    <TintingDetails tinting={item.tinting} />
+    <TintingDetails tinting={item.tinting} /></>}
     <Dialog open={open} onOpenChange={nextOpen=>{if (busy) return;setOpen(nextOpen);if (nextOpen && !colors && !loading) load();}}>
     <DialogTrigger asChild><button type="button" disabled={disabled || busy}
-      className="flex min-h-10 items-center gap-2 text-sm font-bold text-meow-salmon" data-testid={`choose-tinting-${item.id}`}>
-      <Palette className="h-4 w-4" />{item.tinting ? 'Ganti warna tinting' : 'Pilih warna tinting'}
+      className={compact ? 'btn-secondary w-full flex items-center justify-center gap-2 text-sm' : 'flex min-h-10 items-center gap-2 text-sm font-bold text-meow-salmon'} data-testid={`choose-tinting-${item.id}`}>
+      <Palette className="h-4 w-4" />{compact ? 'Pilih Tinting / Warna' : item.tinting ? 'Ganti warna tinting' : 'Pilih warna tinting'}
     </button></DialogTrigger>
     <DialogContent className="flex w-[calc(100%_-_2rem)] max-w-4xl max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0" data-testid={`tinting-dialog-${item.id}`}>
       <DialogHeader className="shrink-0 border-b px-5 py-5 pr-12 text-left sm:px-6 sm:pr-12">
@@ -63,6 +63,7 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
       </div>
     </DialogContent>
     </Dialog>
+    {compact && item.tinting && <div className="flex items-center justify-between gap-3"><TintingDetails tinting={item.tinting}/><button type="button" disabled={disabled || busy} onClick={()=>save(null)} className="text-xs text-red-600 underline shrink-0" aria-label={`Hapus tinting ${item.product.name}`}>Hapus tinting</button></div>}
     {!open && feedback}
   </div>;
 }

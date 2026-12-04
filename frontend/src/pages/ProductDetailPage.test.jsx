@@ -187,6 +187,12 @@ test('tinting and notes stay in the product draft until one cart request saves t
   api.get.mockImplementation((url,config)=>url==='/tinting'?Promise.resolve({data:{items:[color]}}):fallback(url,config));
   await mount();
   await click(host.querySelector('[data-testid=product-lens-type-clear]'));
+  const tintingButton=host.querySelector('[data-testid=choose-tinting-frame]');
+  expect(tintingButton.textContent).toBe('Pilih Tinting / Warna');
+  expect(host.querySelectorAll('[data-testid=choose-tinting-frame]')).toHaveLength(1);
+  expect(host.querySelector('[data-testid=buy-now-btn]').compareDocumentPosition(tintingButton)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(tintingButton.compareDocumentPosition(host.querySelector('[data-testid=product-optical-options]'))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(host.querySelector('[data-testid=product-optical-options] [data-testid=tinting-frame]')).toBeNull();
   await click(host.querySelector('[data-testid=choose-tinting-frame]'));
   expect(document.querySelector('[role=dialog]').textContent).toContain('Black');
   await click(document.querySelector('[role=dialog] input[type=radio]'));
@@ -197,6 +203,22 @@ test('tinting and notes stay in the product draft until one cart request saves t
   expect(api.patch).not.toHaveBeenCalled();expect(api.post).not.toHaveBeenCalled();
   await click(host.querySelector('[data-testid=add-to-cart-btn]'));await click(host.querySelector('[data-testid=addon-skip]'));
   expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({tinting_id:'black',prescription:expect.objectContaining({notes:'Catatan per produk'})}));
+});
+
+test('the tinting button follows the selected lens type setting and clears unavailable colors',async()=>{
+  const fallback=api.get.getMockImplementation();
+  api.get.mockImplementation((url,config)=>url==='/tinting'?Promise.resolve({data:{items:[{id:'black',name:'Black',code:'04S',kind:'solid',hex_color:'#000000'}]}}):fallback(url,config));
+  await mount();expect(host.querySelector('[data-testid=choose-tinting-frame]')).toBeNull();
+  await click(host.querySelector('[data-testid=product-lens-type-clear]'));
+  await click(host.querySelector('[data-testid=choose-tinting-frame]'));
+  await click(document.querySelector('[role=dialog] input[type=radio]'));
+  expect(host.querySelector('[data-testid=tinting-details]')).not.toBeNull();
+  await click(host.querySelector('[data-testid=product-lens-type-uv420]'));
+  expect(host.querySelector('[data-testid=choose-tinting-frame]')).toBeNull();
+  expect(host.querySelector('[data-testid=tinting-details]')).toBeNull();
+  await click(host.querySelector('[data-testid=product-lens-type-clear]'));
+  expect(host.querySelector('[data-testid=choose-tinting-frame]')).not.toBeNull();
+  expect(host.querySelector('[data-testid=tinting-details]')).toBeNull();
 });
 
 test('editing from checkout updates the owned row instead of adding a duplicate product',async()=>{

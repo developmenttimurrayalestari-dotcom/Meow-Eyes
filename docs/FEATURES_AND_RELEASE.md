@@ -2183,3 +2183,14 @@ Add On, snapshot pesanan, ekspor SQL, lifecycle, dan kontrak route lulus (31
 tes backend). Build produksi dan app-shell offline berhasil. Audit 423
 kontrol form di 182 file tidak menemukan label yang hilang. Database pengujian
 SQLite terisolasi; migrasi belum dijalankan terhadap MySQL operasional.
+
+### Posisi tombol tinting pada detail produk
+
+Tombol **Pilih Tinting / Warna** tampil tepat di bawah Tambah ke Keranjang dan
+Beli Sekarang, sebelum form resep. Bagian tinting lama di bawah resep dihapus.
+Tombol hanya tampil ketika Jenis Lensa terpilih aktif, mengaktifkan pilihan
+tinting, dan bukan Frame Only. Popup warna tetap digunakan; warna terpilih
+ditampilkan di bawah tombol dengan opsi Hapus. Beralih ke Jenis Lensa yang
+tidak mendukung tinting membersihkan pilihan warna. Perubahan posisi ini tidak
+memerlukan migrasi database tambahan. Pengujian detail produk dan pemilih
+tinting mencakup 28 tes yang lulus.

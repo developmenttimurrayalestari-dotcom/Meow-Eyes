@@ -7,6 +7,7 @@ import ProductCard from "../components/ProductCard";
 import HtmlContent from "../components/HtmlContent";
 import VirtualTryOn from "../components/VirtualTryOn";
 import ProductMeowsurement from "../components/ProductMeowsurement";
+import ProductTintingOptions from '../components/ProductTintingOptions';
 import ProductOpticalOptions, { emptyOptical, hasOpticalPrescription } from '../components/ProductOpticalOptions';
 import { prescriptionValues } from '../components/PrescriptionForm';
 import AddonChooser from '../components/AddonChooser';
@@ -227,6 +228,7 @@ const ProductDetailPage = () => {
             <button onClick={() => beginPurchase('cart')} disabled={adding || opticalBusy || stock <= 0 || p.has_active_price===false} className="btn-secondary disabled:opacity-50" data-testid="add-to-cart-btn">{editCartId?"Perbarui Pilihan":"+ Tambah ke Keranjang"}</button>
             <button onClick={() => beginPurchase('buy')} disabled={adding || opticalBusy || stock <= 0 || p.has_active_price===false} className="btn-primary disabled:opacity-50" data-testid="buy-now-btn">{"Beli Sekarang"}</button>
           </div>
+          {opticalEligible && <ProductTintingOptions key={`tinting:${p.id}:${editCartId}`} product={p} quantity={qty} value={optical} onChange={setOptical} disabled={adding||opticalBusy||Boolean(purchaseIntent)}/>}
           {opticalEligible && <div ref={opticalPanelRef}><ProductOpticalOptions key={`${p.id}:${editCartId}`} product={p} quantity={qty} value={optical} onChange={setOptical} disabled={adding||Boolean(purchaseIntent)} onBusyChange={setOpticalBusy} validationErrors={opticalErrors}/></div>}
           <div className="flex gap-2 text-xs">
             <button onClick={toggleWishlist} className="flex items-center gap-1 text-meow-gray hover:text-meow-salmon" data-testid="add-wishlist-btn">

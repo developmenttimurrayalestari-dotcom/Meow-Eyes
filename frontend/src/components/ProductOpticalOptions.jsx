@@ -5,7 +5,6 @@ import {productLensChoices} from './ProductLensTypeChoices';
 import PrescriptionPhotoInput from './PrescriptionPhotoInput';
 import PrescriptionDetails from './PrescriptionDetails';
 import { profilePrescriptionValues } from './PrescriptionForm';
-import { TintingPicker } from './CheckoutTinting';
 
 export const emptyOptical = () => ({lens_type_id:'',prescription:{notes:''},file:null,tinting:null});
 export const hasOpticalPrescription = value => Boolean(value.file ||
@@ -13,16 +12,13 @@ export const hasOpticalPrescription = value => Boolean(value.file ||
     .some(key=>{const entry=value.prescription?.[key];return entry!=null && entry!=='' && (typeof entry!=='string'||Boolean(entry.trim()));}));
 const control='w-full rounded-xl border border-meow-midnight/10 bg-white px-3 py-2.5 text-sm';
 
-export default function ProductOpticalOptions({product,quantity,value,onChange,disabled,onBusyChange,validationErrors={}}) {
+export default function ProductOpticalOptions({product,value,onChange,disabled,onBusyChange,validationErrors={}}) {
   const chosenPrice=productLensChoices(product).find(row=>row.lens_type_id===value.lens_type_id);
   const isPackage=product.product_type==='package'&&!chosenPrice?.frame_only;
   const prescriptionErrorId=`product-prescription-error-${product.id}`;
-  const [colors,setColors]=useState(null),[loadingColors,setLoadingColors]=useState(false),[colorError,setColorError]=useState('');
   const [profileError,setProfileError]=useState(''),[profileLoading,setProfileLoading]=useState(false);
   const alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
-  const showTinting=Boolean(chosenPrice?.enable_tinting&&!chosenPrice.frame_only);
-  useEffect(()=>{if(!showTinting&&value.tinting)onChange({...value,tinting:null});},[showTinting,value,onChange]);
   const useProfile=async()=>{
     if(disabled||profileLoading)return;setProfileLoading(true);setProfileError('');onBusyChange?.(true);
     try{const{data}=await api.get('/customer/profile');if(!alive.current)return;if(!data.profile?.prescription?.id)throw new Error('missing');
@@ -30,7 +26,6 @@ export default function ProductOpticalOptions({product,quantity,value,onChange,d
     }catch(err){if(alive.current)setProfileError(apiError(err,'Resep profil belum tersedia. Anda bisa menambahkan catatan atau foto.'));}
     finally{if(alive.current){setProfileLoading(false);onBusyChange?.(false);}}
   };
-  const loadColors=async()=>{if(loadingColors)return;setLoadingColors(true);setColorError('');try{const{data}=await api.get('/tinting');setColors(data.items||[]);}catch(err){setColorError(apiError(err,'Warna tinting belum dapat dimuat.'));}finally{setLoadingColors(false);}};
   return <div className="space-y-4" data-testid="product-optical-options">
     <section className="rounded-3xl border bg-meow-amber/10 p-4 space-y-4">
       <div><h2 className="font-bold text-lg">Resep per Item ({isPackage?'Wajib':'Opsional'})</h2><p className="mt-1 text-xs text-meow-gray">{isPackage?'Lengkapi resep untuk paket dengan lensa.':'Resep boleh dikosongkan jika membeli frame saja.'} Satu resep berlaku untuk seluruh jumlah produk pada baris ini.</p></div>
@@ -49,9 +44,6 @@ export default function ProductOpticalOptions({product,quantity,value,onChange,d
       </fieldset>
       <p className="text-xs text-meow-gray">Pilihan, catatan, dan foto disimpan bersama produk saat Tambah ke Keranjang / Beli Sekarang.</p>
     </section>
-    {showTinting&&<section className="rounded-3xl border bg-white p-4 space-y-3"><h2 className="font-bold text-lg">Tinting Lensa (Opsional)</h2>
-      <p className="text-xs text-meow-gray">Pilih warna untuk mengidentifikasi tinting lensa yang diinginkan. Warna pada layar merupakan ilustrasi.</p>
-      <TintingPicker item={{id:product.id,product,quantity,tinting:value.tinting}} colors={colors} loading={loadingColors} load={loadColors} loadError={colorError} disabled={disabled||profileLoading} onSelect={tinting=>onChange({...value,tinting})}/>
-    </section>}
+
   </div>;
 }
