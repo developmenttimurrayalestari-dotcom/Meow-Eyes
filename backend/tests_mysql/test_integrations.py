@@ -635,7 +635,7 @@ def test_http_webhook_authentication_and_owned_payment_reads(adapters):
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('bundle,quantity,frame_weight,expected', [(True,2,100,340),(False,1,60,80)])
+@pytest.mark.parametrize('bundle,quantity,frame_weight,expected', [(True,2,100,240),(False,1,60,80)])
 def test_shipping_weight_includes_selected_quantities_lenses_and_addons(adapters,bundle,quantity,frame_weight,expected):
     async def run():
         async with isolated_database():

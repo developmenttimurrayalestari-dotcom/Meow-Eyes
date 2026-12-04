@@ -21,11 +21,6 @@ export function itemPriceRows(item){
       rows.push({...base,kind:'addon',label:'Add On',unit,amount});
     }else return null;
   }
-  if(item.tinting){
-    const unit=cents(item.tinting.additional_price),quantity=Number(item.quantity);
-    if(unit==null||unit<0||!Number.isInteger(quantity)||quantity<=0)return null;
-    rows.push({id:`${item.id}-tinting`,kind:'tinting',label:'Tinting',name:[item.tinting.code,item.tinting.name].filter(Boolean).join(' · '),unit,quantity,amount:unit*quantity});
-  }
   if(sum(rows)!==cents(item.subtotal))return null;
   return rows;
 }
@@ -36,5 +31,5 @@ export function orderPriceTotals(order){
   if(groups.some(rows=>rows===null))return null;
   const rows=groups.flat();
   if(sum(rows)!==cents(order.subtotal))return null;
-  return Object.fromEntries(['product','lens','addon','tinting'].map(kind=>[kind,sum(rows.filter(row=>row.kind===kind))/100]));
+  return Object.fromEntries(['product','lens','addon'].map(kind=>[kind,sum(rows.filter(row=>row.kind===kind))/100]));
 }

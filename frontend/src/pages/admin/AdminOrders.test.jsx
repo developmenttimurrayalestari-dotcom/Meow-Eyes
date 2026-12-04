@@ -10,9 +10,9 @@ let host,root,orders;
 const click=node=>act(async()=>node.click());
 const button=(label,parent=document)=>[...parent.querySelectorAll('button')].find(node=>node.textContent.trim()===label);
 const modal=()=>host.querySelector('[data-testid=admin-order-detail-modal]');
-const fixture=()=>({id:'order',order_number:'MEOW-123',created_at:'2026-12-01T01:00:00Z',status:'paid',payment_status:'paid',payment_mode:'online',payment_provider:'doku',payment_method:'VA',payment_channel:'BCA',payment_paid_at:'2026-12-01T01:01:00Z',shipment_provider:'everpro',shipment_status:'pending',shipping_courier:'jne',shipping_service:'REG',shipping_cost:8000,shipping_details:{weight_gram:350,estimated_delivery:'1–2 DAY',service_label:'Reguler'},voucher_code:'WELCOME',voucher_discount:10000,points_used:5,points_discount:5000,roulette_discount:2000,subtotal:850000,total:841000,
+const fixture=()=>({id:'order',order_number:'MEOW-123',created_at:'2026-12-01T01:00:00Z',status:'paid',payment_status:'paid',payment_mode:'online',payment_provider:'doku',payment_method:'VA',payment_channel:'BCA',payment_paid_at:'2026-12-01T01:01:00Z',shipment_provider:'everpro',shipment_status:'pending',shipping_courier:'jne',shipping_service:'REG',shipping_cost:8000,shipping_details:{weight_gram:350,estimated_delivery:'1–2 DAY',service_label:'Reguler'},voucher_code:'WELCOME',voucher_discount:10000,points_used:5,points_discount:5000,roulette_discount:2000,subtotal:770000,total:761000,
   address:{label:'Rumah',recipient:'Mira',phone:'08123456789',street:'Jalan Mawar 2',subdistrict:'Cawang',district:'Kramat Jati',city:'Jakarta Timur',province:'DKI Jakarta',postal_code:'13630'},items:[
-    {id:'frame',product_name:'Frame A',sku:'FRAME-A',main_image:'/frame.png',variant_label:'Black',quantity:2,unit_price:175000,subtotal:350000,
+    {id:'frame',product_name:'Frame A',sku:'FRAME-A',main_image:'/frame.png',variant_label:'Black',quantity:2,unit_price:135000,subtotal:270000,
       components:[{id:'primary',component_type:'primary',product_name:'Frame A',quantity:2,unit_price:125000,index_surcharge:25000,subtotal:250000,lens_index_id:'lens',lens_index_name:'Clear 1.67'},
         {id:'addon',component_type:'add_on',product_name:'Case Premium',sku:'CASE-1',variant_label:'Brown',quantity:2,unit_price:10000,subtotal:20000}],
       tinting:{code:'04S',name:'Black Tint',kind:'solid',hex_color:'#000000',additional_price:40000},prescription:{od_sph:0,os_sph:-2,pd_total:62,notes:'Resep kacamata pertama',attachment_upload_id:'photo'}},
@@ -36,9 +36,10 @@ test('detail shows snapshot products, every optical choice, recipient, payment a
   expect(summary.querySelector('[data-testid=admin-order-product-subtotal]').textContent).toBe('Rp 700000');
   expect(summary.querySelector('[data-testid=admin-order-lens-subtotal]').textContent).toBe('Rp 50000');
   expect(summary.querySelector('[data-testid=admin-order-addon-subtotal]').textContent).toBe('Rp 20000');
-  expect(summary.querySelector('[data-testid=admin-order-tinting-subtotal]').textContent).toBe('Rp 80000');
+  expect(summary.querySelector('[data-testid=admin-order-tinting-subtotal]')).toBeNull();
+  expect(detail.querySelector('[data-testid=tinting-details]').textContent).not.toContain('Rp');
   expect(summary.textContent).toContain('WELCOME');expect(summary.textContent).toContain('−Rp 10000');expect(summary.textContent).toContain('Poin (5)');
-  expect(summary.querySelector('[data-testid=admin-order-total]').textContent).toBe('Rp 841000');
+  expect(summary.querySelector('[data-testid=admin-order-total]').textContent).toBe('Rp 761000');
   expect(api.get.mock.calls.map(([url])=>url)).toEqual(['/admin/orders']);
 });
 

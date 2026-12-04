@@ -57,7 +57,7 @@ async def list_brands():
 
 def _to_card(p: Dict[str, Any]) -> Dict[str, Any]:
     fields = ("id", "name", "slug", "sku", "main_image", "price", "discount_price",
-              "sale_role", "variants", "price_is_from",
+              "sale_role", "variants", "price_is_from", "has_active_price", "price_source", "default_lens_type_id",
               "flash_sale_price", "badges", "rating_avg", "rating_count", "sold_count",
               "brand_id", "segments", "product_type", "category_ids", "is_new_arrival",
               "new_arrival_until", "supports_try_on", "flash_sale_id", "flash_sale_item_id",
@@ -117,6 +117,7 @@ async def list_products(
             conditions.append(m.Product.id.in_(select(m.ProductBadge.product_id)
                 .where(m.ProductBadge.badge == badge)))
         public_price = effective_catalog_price()
+        conditions.append(public_price.is_not(None))
         if min_price is not None:
             conditions.append(public_price >= min_price)
         if max_price is not None:
@@ -124,7 +125,7 @@ async def list_products(
         sort_columns = {
             "newest": m.Product.created_at.desc(), "bestseller": (m.Product.sold_count + m.Product.sold_count_adjustment).desc(),
             "price_asc": public_price.asc(), "price_desc": public_price.desc(),
-            "rating": m.Product.rating_avg.desc(), "discount": m.Product.discount_price.asc(),
+            "rating": m.Product.rating_avg.desc(), "discount": public_price.asc(),
         }
         stmt = select(m.Product).where(*conditions).order_by(
             sort_columns.get(sort, sort_columns["newest"]), m.Product.id)
@@ -140,7 +141,7 @@ async def search_suggest(q: str = Query(min_length=1, max_length=64)):
         rows = (await s.scalars(select(m.Product).where(m.Product.is_active.is_(True),
             m.Product.name.icontains(q, autoescape=True)).order_by(m.Product.name, m.Product.id).limit(8))).all()
         fields = ("id", "name", "slug", "main_image", "price")
-        return {"items": [{key: row_dict(row)[key] for key in fields} for row in rows]}
+        return {"items": [{key: item[key] for key in fields} for item in await public_products(s,rows) if item["has_active_price"]]}
 
 
 @router.get("/products/{slug}")
@@ -204,10 +205,10 @@ async def active_flash_sales():
 async def homepage():
     from mysql.home_categories import cards as home_cards
     async with read_session() as s:
-        base = select(m.Product).where(m.Product.is_active.is_(True))
+        base = select(m.Product).where(m.Product.is_active.is_(True),effective_catalog_price().is_not(None))
         best = (await s.scalars(base.order_by((m.Product.sold_count + m.Product.sold_count_adjustment).desc(), m.Product.id).limit(8))).all()
         newest = (await s.scalars(base.order_by(m.Product.created_at.desc(), m.Product.id).limit(8))).all()
-        discounted = (await s.scalars(base.where(m.Product.discount_price.is_not(None))
+        discounted = (await s.scalars(base.where(select(m.ProductLensType.product_id).where(m.ProductLensType.product_id==m.Product.id,m.ProductLensType.is_active.is_(True),m.ProductLensType.discount_price.is_not(None)).exists())
             .order_by(m.Product.id).limit(8))).all()
         categories = (await s.scalars(select(m.Category).where(m.Category.is_active.is_(True),
             m.Category.is_featured.is_(True)).order_by(m.Category.sort_order, m.Category.id).limit(8))).all()

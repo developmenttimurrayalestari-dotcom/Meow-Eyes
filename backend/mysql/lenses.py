@@ -5,12 +5,12 @@ from . import models as m
 from .api import row_dict
 
 
-def validate_package_configuration(product, index_id, prescription, *, frame_only=False):
+def validate_package_configuration(product, type_id, prescription, *, frame_only=False):
     """Require a lens choice and meaningful prescription for a package purchase."""
     if product.product_type != 'package' or frame_only:
         return
-    if not index_id:
-        raise HTTPException(422, 'Produk Paket wajib memilih jenis dan indeks lensa terlebih dahulu.')
+    if not type_id:
+        raise HTTPException(422, 'Produk Paket wajib memilih Jenis Lensa terlebih dahulu.')
     measurements = ('od_sph', 'os_sph', 'od_cyl', 'os_cyl', 'od_axis', 'os_axis',
                     'od_add', 'os_add', 'pd', 'pd_total', 'pd_right', 'pd_left')
     prescription = prescription or {}

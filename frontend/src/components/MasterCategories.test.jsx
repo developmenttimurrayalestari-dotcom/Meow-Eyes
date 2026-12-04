@@ -20,7 +20,7 @@ const categories = [
   ['male','Pria','gender','pria'],['female','Wanita','gender','wanita'],['round','Round','frame_shape','round'],
   ['titanium','Titanium','material','titanium'],['single','Single Vision','lens_type','single-vision'],
 ].map(([id,name,group_type,code]) => ({ id,name,group_type,code,is_active:true }));
-const product = { id:'p',name:'Frame contoh',sku:'EXAMPLE',description:'Deskripsi',product_type:'frame',price:100,
+const product = { id:'p',lens_type_prices:[{lens_type_id:'single',price:100,is_active:true}],name:'Frame contoh',sku:'EXAMPLE',description:'Deskripsi',product_type:'frame',price:100,
   category_ids:['frame','male','round'],segments:['Pria'],main_image:'/frame.png',gallery:[],variants:[],badges:[],is_active:true };
 let host, root;
 const mount = async element => act(async () => root.render(element));
@@ -157,12 +157,16 @@ test('admin add and edit product submit the independent master selections', asyn
   await click(host.querySelector('[data-testid="new-product-btn"]'));
   await type(host.querySelector('[data-testid="pf-desc"]'),'<h2>Deskripsi</h2><p>Frame baru</p>');
   await click(host.querySelector('[data-testid="product-master-material"] input'));
+  await click([...host.querySelectorAll('fieldset')].find(node=>node.querySelector('legend')?.textContent==='Harga Produk per Jenis Lensa').querySelector('input[type=checkbox]'));
+  await type([...host.querySelectorAll('input')].find(input=>input.labels?.[0]?.textContent.includes('Harga normal Single')),'100');
   await submit(host.querySelector('form'));
-  expect(api.post).toHaveBeenCalledWith('/admin/products',expect.objectContaining({product_type:'frame',category_ids:['titanium','frame'],primary_category_id:null}));
+  expect(api.post).toHaveBeenCalledWith('/admin/products',expect.objectContaining({product_type:'frame',category_ids:['titanium','single','frame'],primary_category_id:null}));
   await click(host.querySelector('[data-testid="edit-p"]'));
+  const pricing=[...host.querySelectorAll('fieldset')].find(node=>node.querySelector('legend')?.textContent==='Harga Produk per Jenis Lensa');
+  if(!pricing.querySelector('input[type=checkbox]').checked){await click(pricing.querySelector('input[type=checkbox]'));await type([...pricing.querySelectorAll('input')].find(input=>input.type==='number'),'100');}
   await click(host.querySelector('[data-testid="product-master-material"] input'));
   await submit(host.querySelector('form'));
-  expect(api.put).toHaveBeenCalledWith('/admin/products/p',expect.objectContaining({category_ids:['male','round','titanium','frame'],sku:'EXAMPLE',segments:['Pria']}));
+  expect(api.put).toHaveBeenCalledWith('/admin/products/p',expect.objectContaining({category_ids:['male','round','titanium','single','frame'],sku:'EXAMPLE',segments:['Pria']}));
 });
 
 test('catalog filters retain all selections when migrating a legacy URL filter', async () => {

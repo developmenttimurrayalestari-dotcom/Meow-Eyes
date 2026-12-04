@@ -154,6 +154,6 @@ def test_replacement_requires_video_quantity_ownership_and_valid_state_and_debit
                 await returns.transition(s, row, admin, 'replacement_shipped', admin=True, courier='JNE', tracking='REPLACE-001')
                 await returns.transition(s, row, admin, 'replacement_shipped', admin=True, courier='JNE', tracking='REPLACE-001')
                 assert (await s.get(m.ProductVariant, d['vf'])).stock == before - 1
-                assert await s.scalar(select(func.count()).select_from(m.StockMovement).where(m.StockMovement.type == 'rma_replacement')) == 2
+                assert await s.scalar(select(func.count()).select_from(m.StockMovement).where(m.StockMovement.type == 'rma_replacement')) == 1
                 await returns.transition(s, row, admin, 'completed', admin=True)
     asyncio.run(run())

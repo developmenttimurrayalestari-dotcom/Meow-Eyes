@@ -3,8 +3,8 @@ import path from 'path';
 import { transformSync } from '@babel/core';
 import traverse from '@babel/traverse';
 
-test('development visual editing preserves text-only native Lens Index options', () => {
-  const filename = path.join(__dirname, 'PrescriptionForm.jsx');
+test('development visual editing preserves text-only private simulator SKU options', () => {
+  const filename = path.join(__dirname, 'LensTypeSimulatorFields.jsx');
   // Jest 27 needs the installed CommonJS file instead of package exports.
   const visualEdits = require(path.join(__dirname, '../../node_modules/@emergentbase/visual-edits/dist/babel-plugin/index.js')).default;
   const { ast } = transformSync(fs.readFileSync(filename, 'utf8'), {

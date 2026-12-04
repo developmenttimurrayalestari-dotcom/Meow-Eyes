@@ -88,6 +88,7 @@ def test_upgrade_sql_matches_committed_export_and_current_metadata():
             if table.name in GROWTH_TABLES: continue
             ddl = re.sub(r'(?m)^[ \t]*' + re.escape(column) + r' [^\n]*\n', '', ddl)
         if table.name == 'cart_items':
+            ddl = re.sub(r"\s*configuration_required BOOL NOT NULL DEFAULT '0',", '', ddl)
             ddl = re.sub(r'\s*lens_(normal|discount)_price NUMERIC\(18, 2\),', '', ddl)
             ddl = re.sub(r'\s*lens_type_id VARCHAR\(64\) COLLATE utf8mb4_bin,', '', ddl)
             ddl = re.sub(r',\s*CONSTRAINT fk_cart_items_lens_type_id_categories_id FOREIGN KEY\(lens_type_id\) REFERENCES categories \(id\) ON DELETE RESTRICT', '', ddl)
@@ -219,7 +220,8 @@ def test_sold_adjustment_migration_is_additive_and_matches_offline_export():
 def test_storefront_updates_match_exports_and_preserve_voucher_ownership_before_removing_unique_index():
     from mysql.check_integrity import load_storefront_update_revisions
     previous='20261130_0018'
-    names=('019_product_lens_prices','020_password_reset','021_multi_vouchers','022_manual_reviews')
+    names=('019_product_lens_prices','020_password_reset','021_multi_vouchers','022_manual_reviews','023_retire_lens_master','024_lens_owned_prices')
+    assert len(names)==len(load_storefront_update_revisions())
     for revision,name in zip(load_storefront_update_revisions(),names):
         sql=offline('upgrade',previous+':'+revision.revision,'--sql')
         assert sql==(BACKEND/'sql'/f'{name}.sql').read_text(encoding='utf-8')

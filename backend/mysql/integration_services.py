@@ -107,17 +107,14 @@ def shipping_fingerprint(items, address: m.Address, settings: EverproSettings, p
         "cart_id": item.cart.id, "product_id": item.product.id, "variant_id": item.variant.id,
         "quantity": item.cart.quantity, "unit_price": str(item.unit_price),
         "weight": item.product.weight_gram,
-        "lens_id": item.lens_product.id if item.lens_product else None,
-        "lens_variant_id": item.lens_variant.id if item.lens_variant else None,
-        "lens_weight": item.lens_product.weight_gram if item.lens_product else None,
-        "prescription_id": item.cart.prescription_id, "lens_type_id": item.cart.lens_type_id,
-        "lens_index": {"id":item.lens_index.id,"name":item.lens_index.name,"index_value":item.lens_index.index_value} if item.lens_index else None,
+        "prescription_id": item.cart.prescription_id, "lens_type_id": item.lens_kind.id if item.lens_kind else item.cart.lens_type_id,
+        "lens_type": {"code":item.lens_kind.code,"name":item.lens_kind.name} if item.lens_kind else None,
         "tinting": item.tinting,
-        "addons": [{'product_id': a['product'].id, 'variant_id': a['variant'].id, 'price': str(a['price']),
+        "addons": [{'product_id': a['product'].id, 'variant_id': a['variant'].id, 'price': str(a['price']), 'lens_type_id':a['lens_type_id'],
             'weight': a['product'].weight_gram} for a in item.addons],
     } for item in sorted(items, key=lambda x: x.cart.id)]
     provider = everpro_context(settings)
-    snapshot = {"address": address_snapshot, "origin": origin, "items": lines, "provider": provider, "version": 2, 'payment_mode': payment_mode}
+    snapshot = {"address": address_snapshot, "origin": origin, "items": lines, "provider": provider, "version": 3, 'payment_mode': payment_mode}
     return _digest(snapshot), snapshot
 
 

@@ -2,12 +2,9 @@ import FormField from "./FormField";
 import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, FileImage, Upload, Save, X, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { api, apiError, formatIDR } from "../lib/api";
-import {lensIndexLabel} from '../lib/lensLabels';
+import { api, apiError } from "../lib/api";
 
 const fields = ["od_sph", "od_cyl", "od_axis", "od_add", "os_sph", "os_cyl", "os_axis", "os_add", "pd_total", "pd_right", "pd_left"];
-const EXISTING_LENS = '__existing_lens__';
-const selectedLens = (item) => item.lens_index?.id || (item.lens_product ? EXISTING_LENS : '');
 export const prescriptionValues = (source = {}) => ({
   ...Object.fromEntries(fields.map((key) => [key, source?.[key] ?? (key === "pd_total" ? source?.pd : "") ?? ""])),
   notes: source?.notes || "", attachment_upload_id: source?.attachment_upload_id || null
@@ -81,7 +78,7 @@ export function PrescriptionFields({ value, onChange, idPrefix, disabled = false
   </fieldset>;
 }
 
-export default function PrescriptionForm({ item, onDirtyChange, onSaved, disabled = false, showMeasurements = true, selectLens = false, allowProfile = false }) {
+export default function PrescriptionForm({ item, onDirtyChange, onSaved, disabled = false, showMeasurements = true, allowProfile = false }) {
 
   const [value, setValue] = useState(() => prescriptionValues(item.prescription));
   const [dirty, setDirty] = useState(false);
@@ -91,25 +88,10 @@ export default function PrescriptionForm({ item, onDirtyChange, onSaved, disable
   const profileRequest = useRef(null);
   useEffect(() => () => profileRequest.current?.abort(), []);
   const [error, setError] = useState("");
-  const canSelectLens = selectLens && ['frame', 'package'].includes(item.product?.product_type);
-  const isPackage = item.product?.product_type === 'package';
-  const isFrame = item.product?.product_type === 'frame';
-  const [lensIndexId, setLensIndexId] = useState(() => selectedLens(item));
-  const saved = useRef({ value: prescriptionValues(item.prescription), lens: selectedLens(item) });
-  const [lensOptions, setLensOptions] = useState(null);
-  const [lensError, setLensError] = useState('');
-  useEffect(() => {
-    if (!canSelectLens) return undefined;
-    const controller = new AbortController();
-    setLensOptions(null);setLensError('');
-    api.get(`/cart/${item.id}/lens-options`, { signal: controller.signal }).
-    then(({ data }) => {if (!controller.signal.aborted) setLensOptions(data);}).
-    catch((err) => {if (!controller.signal.aborted) setLensError(apiError(err, 'Pilihan lensa belum dapat dimuat. Silakan muat ulang halaman.'));});
-    return () => controller.abort();
-  }, [item.id, canSelectLens]);
+  const saved = useRef({value:prescriptionValues(item.prescription)});
   const [filename, setFilename] = useState(item.prescription?.attachment_upload_id ? "Foto resep tersimpan" : "");
-  const edit = (next, lens = lensIndexId) => {
-    const changed = JSON.stringify(next) !== JSON.stringify(saved.current.value) || canSelectLens && lens !== saved.current.lens;
+  const edit = (next) => {
+    const changed = JSON.stringify(next) !== JSON.stringify(saved.current.value);
     setValue(next);setDirty(changed);setError('');onDirtyChange?.(item.id, changed);
   };
   const useProfile = async () => {
@@ -162,15 +144,9 @@ export default function PrescriptionForm({ item, onDirtyChange, onSaved, disable
     setSaving(true);setError("");
     try {
       const payload = { ...value, ...Object.fromEntries(fields.map((key) => [key, value[key] === "" ? null : Number(value[key])])) };
-      if (canSelectLens) {
-        payload.lens_index_id = lensIndexId && lensIndexId !== EXISTING_LENS ? lensIndexId : null;
-        if (isFrame && !lensIndexId && item.lens_product) payload.frame_only = true;
-      }
       const { data } = await api.patch(`/cart/${item.id}/prescription`, payload);
       const next = prescriptionValues(data.prescription);
-      const lens = data.cart_item ? selectedLens(data.cart_item) : lensIndexId;
-      saved.current = { value: next, lens };
-      setValue(next);setLensIndexId(lens);
+      saved.current={value:next};setValue(next);
       setDirty(false);
       onDirtyChange?.(item.id, false);
       onSaved?.(item.id, data.prescription, data.cart_item);
@@ -190,37 +166,8 @@ export default function PrescriptionForm({ item, onDirtyChange, onSaved, disable
     <div>
       <p className="font-bold text-sm">{item.product?.["name"]}</p>
       <span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{item.variant?.sku && <p className="text-xs text-meow-gray">{"SKU: "}{item.variant.sku}</p>}</span>
-      {item.lens_product && <p className="text-xs text-meow-gray">Lensa dipilih</p>}
       {item.quantity > 1 && <p className="text-xs text-meow-gray mt-1">{"Satu resep berlaku untuk seluruh "}{item.quantity}{" produk pada baris ini."}</p>}
     </div>
-    {canSelectLens && <div className="space-y-2">
-      <label htmlFor={`rx-lens-${item.id}`} className="block text-xs font-semibold">{"Lens Index (opsional)"}</label>
-      <select id={`rx-lens-${item.id}`} data-testid={`rx-lens-${item.id}`} value={lensIndexId}
-      disabled={disabled || saving || uploading || profileLoading || !lensOptions}
-      onChange={(event) => {const lens = event.target.value;setLensIndexId(lens);edit(value, lens);}}
-      className="w-full px-3 py-2 rounded-xl bg-meow-bg border border-meow-midnight/10 text-sm">
-        <option value="">{lensOptions ? isFrame ? "Beli frame saja (tanpa lensa)" : "Tanpa pilihan Lens Index" : "Memuat pilihan lensa…"}</option>
-        {isFrame && item.lens_product && <option value={EXISTING_LENS}>Lensa tersimpan — tanpa tambahan Lens Index</option>}
-        {lensIndexId && lensIndexId !== EXISTING_LENS && lensOptions && !lensOptions.items?.some((index) => index.id === lensIndexId) && <option value={lensIndexId} disabled>{"Pilihan lama tidak tersedia — pilih kembali"}</option>}
-        {/* Native options need a single text expression; development visual editing wraps mixed text in spans. */}
-        {(lensOptions?.items || []).map((index) => <option key={index.id} value={index.id} translate="no" data-conveythis-private="">{`${lensIndexLabel(index)} — ${isPackage ? 'Termasuk harga paket' : `+${formatIDR(index.additional_price)} / produk`}`}</option>)}
-      </select>
-      <p className="text-xs text-meow-gray">{isPackage ? `Pilihan mengikuti Jenis Lensa paket${
-        lensOptions?.lens_types?.length ? `: ${lensOptions.lens_types.map((type) => type.name).join(', ')}` : ''}. Harga lensa sudah termasuk dalam harga paket.` : "Beli frame saja: lensa dan resep boleh dikosongkan. Anda bisa langsung checkout tanpa Simpan Resep. Jika menambah atau menghapus lensa, simpan perubahan untuk memperbarui harga."
-        }</p>
-      {lensOptions && !lensOptions.items?.length && <p className="text-xs text-amber-700">{"Pilihan lensa untuk produk ini belum tersedia. Hubungi toko untuk bantuan."}</p>}
-      {lensError && <p role="alert" className="text-xs text-red-600">{lensError}</p>}
-    </div>}
-    {allowProfile && <div className="rounded-xl border border-meow-midnight/10 p-3 space-y-2 text-xs">
-      <p className="font-semibold">{"Pilihan resep"}</p>
-      <p className="text-meow-gray">{"Gunakan resep yang sudah Anda simpan di Profil, atau lampirkan foto resep di bawah. Data profil mengganti ukuran dan catatan item ini; foto lama dilepas."}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={disabled || saving || uploading || profileLoading} onClick={useProfile} className="btn-secondary text-xs inline-flex items-center gap-2 disabled:opacity-50" data-testid={`use-profile-prescription-${item.id}`}><UserRound className="h-4 w-4" />{profileLoading ? "Memuat resep profil..." : "Gunakan resep profil"}</button>
-        <a href="/profile#resep" target="_blank" rel="noopener noreferrer" className="underline">{"Buka Profil"}</a>
-      </div>
-      <p className="text-meow-gray">{"Setelah memilih resep, klik Simpan Resep untuk menerapkannya pada item ini."}</p>
-    </div>}
-    {!showMeasurements && hasMeasurements(value) && <PrescriptionSummary value={value} disabled={disabled || saving || uploading || profileLoading} onClear={() => edit({ ...value, ...Object.fromEntries(fields.map((key) => [key, ''])) })} />}
     <PrescriptionFields value={value} onChange={edit} idPrefix={`rx-${item.id}`} disabled={disabled || saving || uploading || profileLoading} showMeasurements={showMeasurements} />
     <div className="rounded-xl border border-dashed border-meow-midnight/20 p-3 text-xs space-y-2">
       <label className={`inline-flex items-center gap-2 font-bold text-meow-salmon cursor-pointer ${uploading ? "opacity-60" : ""}`}>
@@ -235,7 +182,7 @@ export default function PrescriptionForm({ item, onDirtyChange, onSaved, disable
     </div>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className={`text-xs ${dirty ? "text-amber-700" : "text-meow-gray"}`}>{dirty ? "Perubahan resep belum disimpan." : item.prescription ? "Resep tersimpan." : item.lens_index ? "Pilihan lensa tersimpan." : showMeasurements ? "Isi sesuai resep Anda. Kolom yang tidak tercantum boleh dikosongkan." : "Lampirkan foto resep dan tambahkan catatan jika diperlukan."}</p>
+      <p className={`text-xs ${dirty ? "text-amber-700" : "text-meow-gray"}`}>{dirty ? "Perubahan resep belum disimpan." : item.prescription ? "Resep tersimpan." : showMeasurements ? "Isi sesuai resep Anda. Kolom yang tidak tercantum boleh dikosongkan." : "Lampirkan foto resep dan tambahkan catatan jika diperlukan."}</p>
       <button type="submit" disabled={disabled || saving || uploading || profileLoading || !dirty} className="inline-flex items-center gap-1.5 rounded-full bg-meow-midnight text-white text-xs font-bold px-4 py-2 disabled:opacity-40">
         {dirty ? <Save className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}{saving ? "Menyimpan…" : "Simpan Resep"}
       </button>

@@ -12,7 +12,7 @@ from database import read_session, session_scope
 from auth import current_admin, require_permission
 from models import (User, Article as ArticleDTO, ArticleCategory as ArticleCategoryDTO,
                     ProductKnowledge as KnowledgeDTO, FAQItem, FAQCategory as FAQCategoryDTO,
-                    CMSPage as PageDTO, ContactSetting as ContactDTO, BannerV2, LensIndexInput as LensDTO)
+                    CMSPage as PageDTO, ContactSetting as ContactDTO, BannerV2)
 from mysql import models as m
 from mysql.api import row_dict, user_dict
 from mysql.base import utcnow
@@ -21,7 +21,6 @@ from mysql.catalog import (apply_fields, article_dict, articles_dict, banner_dic
     contact_dict, get_or_404, knowledge_dict, knowledges_dict, replace_article_tags, replace_knowledge_children,
     reviews_dict, safe_values, slugify, strings, unique_slug, validate_payload, write_product)
 from mysql.features import normalize_whatsapp_phone
-from mysql.lenses import indexes_payload, replace_index_types
 from mysql.home_categories import CardInput, cards as home_cards, mutate as mutate_home_card
 from mysql.navigation import MenuInput, STORE as MENU_STORE
 from mysql.footer import FooterInput, footer_data, save_footer
@@ -31,7 +30,6 @@ router = APIRouter(prefix="/admin", tags=["admin-content"])
 ARTICLE_FIELDS = frozenset({"category_id", "title", "slug", "excerpt", "content", "thumbnail", "status", "tags", "seo_title", "seo_description"})
 KNOWLEDGE_FIELDS = frozenset(set(KnowledgeDTO.model_fields) - {"id", "created_at", "published_at"})
 PAGE_FIELDS = frozenset(set(PageDTO.model_fields) - {"id", "created_at", "updated_at", "version", "published_at"})
-LENS_FIELDS = frozenset(set(LensDTO.model_fields) - {"id"})
 FAQ_FIELDS = frozenset(set(FAQItem.model_fields) - {"id", "created_at"})
 BANNER_FIELDS = frozenset(set(BannerV2.model_fields) - {"id", "created_at"})
 CONTACT_FIELDS = frozenset(set(ContactDTO.model_fields) - {"id", "updated_at"})
@@ -234,41 +232,10 @@ async def kn_delete(kid: str, admin: User = Depends(require_permission("article.
     return await _delete_record(m.ProductKnowledge, kid)
 
 
-@router.get("/lens/indexes")
-async def li_list(admin: User = Depends(require_permission("product.view"))):
-    async with read_session() as s:
-        rows = (await s.scalars(select(m.LensIndex).order_by(m.LensIndex.sort_order, m.LensIndex.id))).all()
-        return {"items": await indexes_payload(s, rows, private=True)}
-
-
-@router.post("/lens/indexes")
-async def li_create(payload: Dict[str, Any], admin: User = Depends(require_permission("product.create"))):
-    data = validate_payload(LensDTO, _subset(payload, LENS_FIELDS))
-    async with session_scope() as s:
-        item = m.LensIndex(**safe_values(m.LensIndex, data))
-        s.add(item)
-        await s.flush()
-        await replace_index_types(s, item.id, data['lens_type_ids'])
-        return {"ok": True, "item": (await indexes_payload(s, [item], private=True))[0]}
-
-
-@router.put("/lens/indexes/{lid}")
-async def li_update(lid: str, payload: Dict[str, Any], admin: User = Depends(require_permission("product.update"))):
-    async with session_scope() as s:
-        item = await get_or_404(s, m.LensIndex, lid, lock=True)
-        existing = (await indexes_payload(s, [item], private=True))[0]
-        data = validate_payload(LensDTO, {**existing, **_subset(payload, LENS_FIELDS)})
-        apply_fields(item, data, LENS_FIELDS - {'lens_type_ids'})
-        await replace_index_types(s, item.id, data['lens_type_ids'])
-    return {"ok": True}
-
-
-@router.delete("/lens/indexes/{lid}")
-async def li_delete(lid: str, admin: User = Depends(require_permission("product.delete"))):
-    async with session_scope() as s:
-        item = await get_or_404(s, m.LensIndex, lid, lock=True)
-        item.is_active = False
-    return {"ok": True}
+@router.api_route('/lens/indexes',methods=['GET','POST'],include_in_schema=False)
+@router.api_route('/lens/indexes/{lid}',methods=['PUT','DELETE'],include_in_schema=False)
+async def retired_lens_indexes(lid: str | None = None,admin: User=Depends(require_permission('product.view'))):
+    raise HTTPException(410,'Master Produk Lensa & Harga telah dihentikan. Gunakan Kategori > Jenis Lensa dan harga pada Produk.')
 
 
 @router.get("/faqs")
@@ -828,6 +795,19 @@ async def import_commit(file: UploadFile = File(...), admin: User = Depends(requ
                 "variants": variants, "is_active": _active(first.get("is_active")),
                 "seo_title": first.get("seo_title"), "seo_description": first.get("seo_description"),
             }
+            # Spreadsheet amounts must also be owned by an explicit lens type.
+            amount=payload.pop('price');discount=payload.pop('discount_price')
+            if len({variant.get('price_override') for variant in variants})>1:
+                raise HTTPException(422,'Harga berbeda per warna tidak didukung. Gunakan harga per Jenis Lensa.')
+            for variant in variants:variant.pop('price_override',None)
+            target=str(first.get('lens_type') or '').strip()
+            query=select(m.Category).where(m.Category.group_type=='lens_type')
+            if target:query=query.where(or_(m.Category.id==target,m.Category.code==target,m.Category.name==target))
+            else:query=query.where(m.Category.code.in_(('frame-only','frame_only','frameonly','tanpa-lensa')))
+            kinds=(await s.scalars(query)).all()
+            if len(kinds)!=1:raise HTTPException(422,'Isi kolom lens_type dengan ID atau kode Jenis Lensa yang tersedia.')
+            existing=(await s.scalars(select(m.ProductLensType).where(m.ProductLensType.product_id==product.id))).all() if product else []
+            payload['lens_type_prices']=[{'lens_type_id':row.lens_type_id,'price':row.price,'discount_price':row.discount_price,'is_active':row.is_active} for row in existing if row.lens_type_id!=kinds[0].id]+[{'lens_type_id':kinds[0].id,'price':amount,'discount_price':discount,'is_active':True}]
             await write_product(s, payload, product=product, admin_id=admin.user_id)
             if product is None:
                 created += 1

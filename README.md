@@ -26,7 +26,7 @@ Backend aplikasi adalah **`server:app`** dalam direktori `backend`.
 `mysql_bootstrap:app` hanya untuk diagnostik skema. Endpoint asli dipertahankan
 kecuali pertukaran sesi Google Emergent yang diganti autentikasi Google langsung,
 dan ditambah endpoint fitur/integrasi. Tidak ada query runtime
-Motor/PyMongo. Head Alembic saat ini **`20261117_0014`**. [Daftar/login Google langsung](docs/FEATURES_AND_RELEASE.md#daftar-dan-login-google-langsung), [Lens Index dan resep checkout](docs/FEATURES_AND_RELEASE.md#lens-index-jenis-lensa-dan-resep-checkout), [manajemen produk dan aksi massal](docs/FEATURES_AND_RELEASE.md#hapus-dan-nonaktifkan-produk), [master kategori independen](docs/mysql-migration/STEP_2.md#master-kategori-independen-0006), [alur menu pengukuran dan frame manual](docs/optifit/CUSTOMER_FLOW.md), serta [poin, game, cashback, RMA dan Virtual Try-On](docs/LOYALTY_GAMES_RMA.md).
+Motor/PyMongo. Head Alembic saat ini **`20261204_0024`**. [Daftar/login Google langsung](docs/FEATURES_AND_RELEASE.md#daftar-dan-login-google-langsung), [Jenis Lensa, resep, dan pemetaan SKU simulator](docs/FEATURES_AND_RELEASE.md#lens-type-simulator), [manajemen produk dan aksi massal](docs/FEATURES_AND_RELEASE.md#hapus-dan-nonaktifkan-produk), [master kategori independen](docs/mysql-migration/STEP_2.md#master-kategori-independen-0006), [alur menu pengukuran dan frame manual](docs/optifit/CUSTOMER_FLOW.md), serta [poin, game, cashback, RMA dan Virtual Try-On](docs/LOYALTY_GAMES_RMA.md).
 
 ## Database dan data sebelumnya
 

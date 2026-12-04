@@ -270,7 +270,9 @@ def test_each_standalone_cart_line_keeps_its_own_photo_and_notes_in_order_snapsh
                 s.add(m.ProductVariant(id=package_variant, product_id=package_id, sku=package_variant.upper(),
                     stock=5, reserved=0, is_active=True, color="Black", sort_order=0))
                 await s.flush()
-                s.add(m.CartItem(id=package_cart, user_id=d["alice"], product_id=package_id, variant_id=package_variant, quantity=1))
+                kind=await s.scalar(select(m.Category).where(m.Category.group_type=='lens_type',m.Category.code=='single-vision'))
+                s.add(m.ProductCategory(product_id=package_id,category_id=kind.id))
+                s.add(m.CartItem(id=package_cart, user_id=d["alice"], product_id=package_id, variant_id=package_variant, lens_type_id=kind.id, quantity=1))
             expected = {}
             for cart_id, notes in ((d["cart"], "Resep frame"), (package_cart, "Resep paket")):
                 upload = await client.post("/api/uploads/prescription", files={"file": ("resep.png", png_bytes(), "image/png")})
@@ -393,9 +395,12 @@ def test_prescription_ownership_and_measurement_validation():
     asyncio.run(run())
 
 
-def test_delivered_checkout_enables_product_lens_and_transaction_ratings_once():
+def test_delivered_checkout_enables_product_addon_and_transaction_ratings_once():
     async def run():
         async with feature_client() as (client, auth, d, _):
+            async with session_scope() as s:
+                (await s.get(m.Product,d['lens'])).sale_role='add_on'
+                s.add(m.CartAddon(cart_item_id=d['cart'],product_id=d['lens'],variant_id=d['vl']))
             order = (await create_checkout(d["alice"], d["req"]))["order"]
             eligibility = f'/api/orders/{order["id"]}/review-eligibility'
             assert not (await client.get(eligibility)).json()["eligible"]
@@ -549,53 +554,11 @@ def test_overlapping_flash_sales_use_the_same_best_offer_in_filters_detail_and_c
     asyncio.run(run())
 
 
-def test_recommended_bundle_uses_selected_frame_variant_flash_price_and_exact_lens_sku():
+def test_recommended_bundle_is_retired():
     async def run():
-        async with feature_client(bundle=False) as (client, _, d, _):
-            chosen_frame_variant = d["prefix"] + "_frame_large"
-            other_lens_variant = d["prefix"] + "_lens_other"
-            now = utcnow()
-            async with session_scope() as s:
-                (await s.get(m.ProductVariant, d["vf"])).price_override = Decimal("1200.00")
-                (await s.get(m.ProductVariant, d["vl"])).price_override = Decimal("70.25")
-                s.add(m.ProductVariant(id=chosen_frame_variant, product_id=d["frame"], sku=chosen_frame_variant,
-                    stock=3, reserved=0, sort_order=1, price_override=Decimal("1500.00"), is_active=True))
-                s.add(m.ProductVariant(id=other_lens_variant, product_id=d["lens"], sku=other_lens_variant,
-                    stock=10, reserved=0, sort_order=2, price_override=Decimal("1.00"), is_active=True))
-            endpoint = f'/api/lens/recommended-bundle/{d["frame"]}'
-            default = await client.get(endpoint)
-            assert default.status_code == 200, default.text
-            assert default.json()["frame"]["variant_id"] == d["vf"]
-            chosen = (await client.get(endpoint, params={"variant_id": chosen_frame_variant})).json()
-            pick = chosen["picks"][0]
-            assert pick["frame_price"] == 1500 and pick["lens_price"] == 70.25 and pick["bundle_total"] == 1620.30
-            assert pick["lens_variant_id"] == d["vl"] and pick["available_stock"] == 3 and pick["available"]
-            assert (await client.get(endpoint, params={"variant_id": d["vl"]})).status_code == 404
-            async with session_scope() as s:
-                s.add(m.FlashSale(id="bundle_sale", name="Bundle flash", start_at=now - timedelta(hours=1),
-                    end_at=now + timedelta(hours=1), is_active=True))
-                await s.flush()
-                s.add(m.FlashSaleItem(id="bundle_frame_offer", flash_sale_id="bundle_sale", product_id=d["frame"],
-                    flash_price=Decimal("650.00"), quota=2, sold=0, reserved=0))
-                s.add(m.FlashSaleItem(id="bundle_lens_offer", flash_sale_id="bundle_sale", product_id=d["lens"],
-                    flash_price=Decimal("1.00"), quota=2, sold=0, reserved=0))
-            result = (await client.get(endpoint, params={"variant_id": chosen_frame_variant})).json()
-            pick = result["picks"][0]
-            assert pick["frame_price"] == 650 and pick["lens_price"] == 70.25 and pick["bundle_total"] == 770.30
-            assert result["frame"]["variant_id"] == pick["frame_variant_id"] == chosen_frame_variant
-            cart = await client.post("/api/cart", json={"product_id": d["frame"], "variant_id": pick["frame_variant_id"],
-                "lens_product_id": pick["lens_product_id"], "lens_variant_id": pick["lens_variant_id"],
-                "lens_index_id": pick["lens_index_id"], "quantity": 1})
-            assert cart.status_code == 200, cart.text
-            async with read_session() as s:
-                priced, _ = await priced_cart(s, d["alice"], [cart.json()["id"]])
-                assert priced[0].unit_price == Decimal(str(pick["bundle_total"]))
-                assert priced[0].frame_price == Decimal("650.00")
-                assert priced[0].lens_variant.id == pick["lens_variant_id"]
-            async with session_scope() as s:
-                (await s.get(m.ProductVariant, chosen_frame_variant)).reserved = 3
-            unavailable = (await client.get(endpoint, params={"variant_id": chosen_frame_variant})).json()["picks"][0]
-            assert unavailable["available_stock"] == 0 and not unavailable["available"]
+        async with feature_client(bundle=False) as (client,auth,d,_):
+            response=await client.get('/api/lens/recommended-bundle/'+d['frame'])
+            assert response.status_code==410
     asyncio.run(run())
 
 

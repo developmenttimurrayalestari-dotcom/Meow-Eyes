@@ -142,7 +142,7 @@ const AdminProducts = () => {
                     </div>
                   </td>
                   <td className="px-4 py-3 hidden md:table-cell capitalize">{p.product_type}</td>
-                  <td className="px-4 py-3 hidden md:table-cell">{formatIDR(p.discount_price || p.price)}</td>
+                  <td className="px-4 py-3 hidden md:table-cell">{p.has_active_price===false?"Harga belum diatur":formatIDR(p.discount_price ?? p.price)}</td>
                   <td className="px-4 py-3 hidden lg:table-cell">{stock}</td>
                   <td className="px-4 py-3">
                     {p.is_active ? <span className="text-xs px-2 py-1 rounded-full bg-meow-mint/20 text-meow-mint">Aktif</span> : <span className="text-xs px-2 py-1 rounded-full bg-zinc-100">Nonaktif</span>}
@@ -186,7 +186,6 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     name: product.name, sku: product.sku, description: product.description,
     product_type: product.product_type,
     sale_role: product.sale_role || 'main',
-    price: product.price, discount_price: product.discount_price,
     weight_gram: product.weight_gram,
     sold_count_adjustment: product.sold_count_adjustment ?? 0,
     primary_category_id: product.primary_category_id,
@@ -196,7 +195,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     segments: product.segments || [],
     main_image: product.main_image,
     gallery: product.gallery || [],
-    variants: (product.variants || []).map(variant=>{const next={...variant};delete next.size;return next;}),
+    variants: (product.variants || []).map(variant=>{const next={...variant};delete next.size;delete next.price_override;return next;}),
     badges: product.badges || [],
     is_active: product.is_active,
     is_new_arrival: product.is_new_arrival || false,
@@ -204,7 +203,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
   } : {
     name: "", sku: "", description: "", product_type: "frame",
     sale_role: 'main',
-    price: 0, discount_price: null, weight_gram: 100, sold_count_adjustment: 0,
+    weight_gram: 100, sold_count_adjustment: 0,
     primary_category_id: null, category_ids: [], lens_type_prices: [],
     brand_id: null, segments: ["Unisex"],
     main_image: "https://images.unsplash.com/photo-1772009288423-96090d2998c7?w=900",
@@ -216,8 +215,9 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
     e.preventDefault();
     if (!hasRichContent(form.description)) { toast.error("Deskripsi produk wajib diisi"); return; }
     if (!Number.isInteger(form.sold_count_adjustment) || form.sold_count_adjustment < 0 || form.sold_count_adjustment > 2147483647) { toast.error('Pertambahan QTY Terjual harus berupa bilangan bulat antara 0 dan 2.147.483.647.'); return; }
+    if (form.is_active && !form.lens_type_prices?.some(row=>row.is_active!==false && categories.some(kind=>kind.id===row.lens_type_id&&kind.is_active))) { toast.error('Produk aktif wajib memiliki minimal satu harga per Jenis Lensa.'); return; }
     try {
-      const categoryIds = productMasterIds(form, categories);
+      const categoryIds = productMasterIds({...form,category_ids:[...new Set([...(form.category_ids||[]),...(form.lens_type_prices||[]).filter(row=>row.is_active!==false).map(row=>row.lens_type_id)])]}, categories);
       const lensPrices=form.lens_type_prices?.map(({lens_type_id,price,discount_price,is_active})=>({lens_type_id,price,discount_price,is_active}));
       const payload = { ...form, lens_type_prices:lensPrices, category_ids: categoryIds, primary_category_id: null,
         segments: categories.filter(item => item.group_type === 'gender' && categoryIds.includes(item.id)).map(item => item.name) };
@@ -250,9 +250,7 @@ const ProductForm = ({ product, onClose, onSaved, categories, brands }) => {
           <FormField label="SKU produk (opsional)" hint="Kode produk dibuat otomatis jika dikosongkan."><input aria-label="SKU produk" placeholder="SKU produk (otomatis jika kosong)" value={form.sku || ''} onChange={e => setForm({ ...form, sku: e.target.value })} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" /></FormField>
         </div>
         <RichTextEditor key={product?.id || 'new-product'} label="Deskripsi produk" value={form.description || ''} onChange={description => setForm(current => ({ ...current, description }))} testId="pf-desc" />
-        <div className="grid grid-cols-3 gap-2">
-          <FormField label="Harga produk (Rp)"><input required type="number" placeholder="Harga" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="pf-price" /></FormField>
-          <FormField label="Harga diskon (Rp, opsional)" hint="Isi harga jual setelah diskon, bukan persentase potongan. Kosongkan jika tidak ada diskon."><input type="number" placeholder="Harga Diskon" value={form.discount_price || ""} onChange={(e) => setForm({ ...form, discount_price: e.target.value ? Number(e.target.value) : null })} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="pf-disc" /></FormField>
+        <div>
           <FormField label="Berat produk (gram)" hint="Berat digunakan dalam perhitungan ongkos kirim."><input required type="number" placeholder="Berat (g)" value={form.weight_gram} onChange={(e) => setForm({ ...form, weight_gram: Number(e.target.value) })} className="px-3 py-2 rounded-xl bg-meow-bg outline-none" data-testid="pf-weight" /></FormField>
         </div>
         <section className="rounded-2xl border p-4 space-y-2">

@@ -185,20 +185,9 @@ async def prescription_download(upload_id: str, user: User = Depends(current_use
                                  "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
-@router.get("/cart/{cart_item_id}/lens-options")
-async def cart_lens_options(cart_item_id: str, user: User = Depends(current_user)):
-    from mysql.lenses import available_indexes, indexes_payload, product_lens_types
-    async with read_session() as s:
-        item = await s.scalar(select(m.CartItem).where(m.CartItem.id == cart_item_id, m.CartItem.user_id == user.user_id))
-        if item is None:
-            raise HTTPException(404, "Item keranjang tidak ditemukan")
-        product = await s.get(m.Product, item.product_id)
-        if product is None or product.deleted_at or not product.is_active:
-            raise HTTPException(422, "Produk sudah tidak tersedia")
-        types = await product_lens_types(s, product.id)
-        return {"items": await indexes_payload(s, await available_indexes(s, product)),
-                "included_in_package": product.product_type == 'package',
-                "lens_types": [{"id": row.id, "name": row.name} for row in types]}
+@router.get('/cart/{cart_item_id}/lens-options')
+async def retired_cart_indexes(cart_item_id:str,user:User=Depends(current_user)):
+    raise HTTPException(410,'Pilihan indeks lama sudah dihentikan. Pilih Jenis Lensa pada halaman produk.')
 
 
 @router.patch("/cart/{cart_item_id}/prescription")
@@ -212,21 +201,15 @@ async def update_cart_prescription(cart_item_id: str, payload: dict[str, Any], u
         product = await s.get(m.Product, item.product_id)
         if product is None or product.deleted_at is not None or not product.is_active:
             raise HTTPException(422, "Produk sudah tidak tersedia untuk pengisian resep")
-        frame_only = payload.get('frame_only', False)
-        if not isinstance(frame_only, bool) or (frame_only and product.product_type != 'frame'):
-            raise HTTPException(422, 'Pilihan beli frame saja hanya berlaku untuk produk Frame')
-        if frame_only:
-            if payload.get('lens_index_id') not in (None, ''):
-                raise HTTPException(422, 'Beli frame saja tidak dapat digabung dengan pilihan lensa')
-            item.lens_index_id = item.lens_variant_id = item.lens_product_id = None
-        elif 'lens_index_id' in payload:
-            from mysql.lenses import validate_index
-            index = await validate_index(s, product, payload['lens_index_id'], lock=True)
-            item.lens_index_id = index.id if index else None
-        prescription_fields = {key: value for key, value in payload.items() if key not in {'lens_index_id', 'frame_only'}}
-        if prescription_fields or not ({'lens_index_id', 'frame_only'} & payload.keys()):
-            prescription = await save_prescription(s, user.user_id, prescription_fields)
-            item.prescription_id = prescription.id if prescription else None
+        if any(payload.get(field) for field in ('lens_index_id','lens_product_id','lens_variant_id')):
+            raise HTTPException(410,'Pilihan master lensa lama sudah dihentikan. Muat ulang halaman produk.')
+        if 'lens_type_id' in payload and payload['lens_type_id']!=item.lens_type_id:
+            raise HTTPException(422,'Ubah Jenis Lensa melalui halaman produk.')
+        prescription_fields={key:value for key,value in payload.items() if key not in {'lens_type_id','lens_index_id','lens_product_id','lens_variant_id','frame_only'}}
+        from mysql.product_lenses import validate_optical
+        await validate_optical(s,product,item.lens_type_id,None,prescription_fields)
+        prescription=await save_prescription(s,user.user_id,prescription_fields)
+        item.prescription_id=prescription.id if prescription else None
         await s.flush()
         from mysql.commerce import priced_cart
         from routes_shopping import _cart_payload

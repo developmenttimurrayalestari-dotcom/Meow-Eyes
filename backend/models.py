@@ -111,6 +111,17 @@ class PasswordSetupRequest(BaseModel):
         return self
 
 
+class PasswordChangeRequest(PasswordSetupRequest):
+    model_config = ConfigDict(extra='forbid')
+    current_password: str = Field(min_length=1, max_length=72, repr=False)
+
+    @model_validator(mode='after')
+    def valid_current_password(self):
+        if len(self.current_password.encode('utf-8')) > 72:
+            raise ValueError('Password saat ini maksimal 72 byte UTF-8')
+        return self
+
+
 class PinVerifyRequest(BaseModel):
     pin: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
@@ -202,6 +213,9 @@ class ProductBulkAction(BaseModel):
 
 
 class CategoryCreate(BaseModel):
+    simulator_sku_id: Optional[str] = Field(default=None,max_length=128)
+    simulator_index: Optional[str] = Field(default=None,pattern=r"^1\.[0-9]{2}$")
+    simulation_design: Literal["single_vision","illustration"] = "single_vision"
     enable_tinting: bool = False
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -242,7 +256,23 @@ class ProductLensPriceInput(BaseModel):
     discount_price: Optional[Decimal] = Field(default=None, ge=0, le=1000000000000, decimal_places=2, allow_inf_nan=False)
     is_active: bool = True
 
+
+class LensPricedProductInput(BaseModel):
+    @model_validator(mode='before')
+    @classmethod
+    def no_standalone_prices(cls, value):
+        if isinstance(value, dict) and any(key in value for key in ('price','discount_price','flash_sale_price')):
+            raise ValueError('Atur harga normal dan diskon melalui Harga Produk per Jenis Lensa.')
+        return value
+
+
 class ProductVariant(BaseModel):
+    @model_validator(mode='before')
+    @classmethod
+    def no_variant_price(cls,value):
+        if isinstance(value,dict) and value.get('price_override') is not None:
+            raise ValueError('Harga hanya diatur per Jenis Lensa, bukan per varian warna.')
+        return value
     id: str = Field(default_factory=lambda: gen_id("var"))
     color: Optional[str] = None
     color_hex: Optional[str] = None
@@ -250,7 +280,6 @@ class ProductVariant(BaseModel):
     sku: str
     stock: int = 0
     reserved: int = 0
-    price_override: Optional[float] = None
     is_active: bool = True
 
 
@@ -291,7 +320,7 @@ class Product(BaseModel):
     updated_at: str = Field(default_factory=now_iso)
 
 
-class ProductUpdate(BaseModel):
+class ProductUpdate(LensPricedProductInput):
     lens_type_prices: Optional[List[ProductLensPriceInput]] = None
     sold_count_adjustment: Optional[int] = Field(default=None, ge=0, le=2147483647, strict=True)
     sale_role: Optional[Literal['main', 'add_on']] = None
@@ -305,9 +334,6 @@ class ProductUpdate(BaseModel):
     primary_category_id: Optional[str] = None
     brand_id: Optional[str] = None
     segments: Optional[List[str]] = None
-    price: Optional[float] = None
-    discount_price: Optional[float] = None
-    flash_sale_price: Optional[float] = None
     weight_gram: Optional[int] = None
     dimension: Optional[str] = None
     main_image: Optional[str] = None
@@ -320,7 +346,7 @@ class ProductUpdate(BaseModel):
     is_active: Optional[bool] = None
 
 
-class ProductCreate(BaseModel):
+class ProductCreate(LensPricedProductInput):
     lens_type_prices: Optional[List[ProductLensPriceInput]] = None
     sold_count_adjustment: int = Field(default=0, ge=0, le=2147483647, strict=True)
     sale_role: Literal['main', 'add_on'] = 'main'
@@ -334,9 +360,6 @@ class ProductCreate(BaseModel):
     primary_category_id: Optional[str] = None
     brand_id: Optional[str] = None
     segments: List[str] = Field(default_factory=list)
-    price: float
-    discount_price: Optional[float] = None
-    flash_sale_price: Optional[float] = None
     weight_gram: int = 100
     dimension: Optional[str] = None
     main_image: str

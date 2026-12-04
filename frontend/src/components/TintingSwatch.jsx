@@ -1,5 +1,4 @@
 import React from 'react';
-import { formatIDR } from '../lib/api';
 
 export const TINTING_GROUPS = { fashion:'Fashion', sunglass:'Sunglass', therapeutic:'Therapeutic', special:'Khusus' };
 export const tintingStyle = color => {
@@ -19,7 +18,7 @@ export function TintingDetails({ tinting }) {
   if (!tinting) return null;
   return <div className="mt-2 flex items-center gap-2 text-xs" data-testid="tinting-details">
     <TintingSwatch color={tinting} small />
-    <span>Tinting {tinting.code} · {tinting.name}<span className="block text-meow-gray">+ <span className="conveythis-no-translate notranslate" translate="no">{formatIDR(tinting.additional_price)}</span> / produk</span>
+    <span>Tinting {tinting.code} · {tinting.name}
       {tinting.is_available === false && <span className="block text-red-600">Warna tidak tersedia. Hapus atau pilih warna lain pada checkout.</span>}
     </span>
   </div>;

@@ -18,7 +18,7 @@ from mysql.commerce import (
 )
 from mysql.features import PAID_ORDER_STATUSES, safe_web_url
 from integrations.locations import selected_location
-from mysql.lenses import indexes_payload, validate_package_configuration
+from mysql.product_lenses import frame_only
 
 
 router = APIRouter(tags=["shopping"])
@@ -27,24 +27,20 @@ router = APIRouter(tags=["shopping"])
 async def _cart_payload(s, item: PricedItem) -> dict[str, Any]:
     product, variant = item.product, item.variant
     available = variant.stock - variant.reserved
-    if item.lens_variant:
-        available = min(available, item.lens_variant.stock - item.lens_variant.reserved)
     for addon in item.addons:
         available = min(available, addon['variant'].stock - addon['variant'].reserved)
     return {
         "id": item.cart.id, "product_id": product.id, "variant_id": variant.id,
-        "quantity": item.cart.quantity, "lens_type_id": item.cart.lens_type_id, "lens_type_price": item.lens_type_price, "configuration_error": item.configuration_error,
+        "quantity": item.cart.quantity, "lens_type_id": item.lens_kind.id if item.lens_kind else item.cart.lens_type_id, "lens_type_price": item.lens_type_price, "configuration_error": item.configuration_error,
         "product": {key: row_dict(product)[key] for key in (
             "id", "name", "slug", "main_image", "weight_gram", "product_type", "sale_role"
         )},
         "variant": row_dict(variant),
-        "lens_product": {**{key: getattr(item.lens_product, key) for key in ("id", "slug")},'name':'Lensa'}
-            if item.lens_product else None,
-        "lens_variant": row_dict(item.lens_variant) if item.lens_variant else None,
-        "lens_index": (await indexes_payload(s,[item.lens_index]))[0] if item.lens_index else None,
+        "lens_type": {"id":item.lens_kind.id,"code":item.lens_kind.code,"name":item.lens_kind.name,"frame_only":frame_only(item.lens_kind)} if item.lens_kind else None,
+        "lens_product": None, "lens_variant": None, "lens_index": None,
         "lens_price": float(item.lens_price), "frame_price": float(item.frame_price),
         "addon_price": float(item.addon_price),
-        "tinting": item.tinting, "tinting_price": float(item.tinting_price),
+        "tinting": item.tinting,
         "addons": [{'product_id': a['product'].id, 'variant_id': a['variant'].id,
             'name': a['product'].name, 'sku': a['variant'].sku, 'unit_price': float(a['price'])}
             for a in item.addons],
@@ -72,8 +68,8 @@ async def get_cart(user: User = Depends(current_user)):
 @router.post("/cart")
 async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
     quantity = integer(req.quantity, "Jumlah", 1, MAX_CART_QUANTITY)
-    if req.lens_variant_id and not req.lens_product_id:
-        raise HTTPException(400, "Konfigurasi lensa memerlukan produk lensa")
+    if req.lens_product_id or req.lens_variant_id or req.lens_index_id:
+        raise HTTPException(410, "Master Produk Lensa & Harga sudah dihentikan. Pilih Jenis Lensa pada halaman produk.")
     async with session_scope() as s:
         await lock_user(s, user.user_id)
         product = await s.scalar(select(m.Product).where(m.Product.id == req.product_id, m.Product.is_active.is_(True)))
@@ -81,7 +77,6 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
             raise HTTPException(404, "Produk tidak ditemukan")
         from mysql.product_lenses import validate_optical
         lens_choice=await validate_optical(s, product, req.lens_type_id, req.lens_index_id, req.prescription, req.tinting_id, lock=True)
-        if req.lens_type_id and req.lens_product_id: raise HTTPException(422, "Harga sudah termasuk lensa; hapus produk lensa lama")
         variant = await resolve_variant(s, product, req.variant_id)
         addons = []
         if req.addons and product.sale_role != 'main':
@@ -91,30 +86,16 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
         for selection in sorted(req.addons, key=lambda a: a.product_id):
             addon = await s.scalar(select(m.Product).where(m.Product.id == selection.product_id,
                 m.Product.sale_role == 'add_on', m.Product.is_active.is_(True), m.Product.deleted_at.is_(None)))
-            if not addon or addon.id in (product.id, req.lens_product_id):
+            if not addon or addon.id == product.id:
                 raise HTTPException(422, 'Add On tidak tersedia atau sudah menjadi komponen lensa paket')
             av = await resolve_variant(s, addon, selection.variant_id)
             addons.append((addon.id, av.id))
-        from mysql.lenses import validate_index
-        await validate_index(s, product, req.lens_index_id, lock=True)
-        lens_variant = None
-        if req.lens_product_id:
-            lens = await s.scalar(select(m.Product).where(
-                m.Product.id == req.lens_product_id, m.Product.product_type == "lens", m.Product.is_active.is_(True)
-            ))
-            if product.product_type != "frame" or lens is None:
-                raise HTTPException(400, "Pasangan frame dan lensa tidak valid")
-            lens_variant = await resolve_variant(s, lens, req.lens_variant_id, lens=True)
-            if req.lens_index_id and await s.scalar(select(m.LensIndex.id).where(
-                m.LensIndex.id == req.lens_index_id, m.LensIndex.is_active.is_(True)
-            )) is None:
-                raise HTTPException(400, "Indeks lensa tidak tersedia")
         if not req.lens_type_id and not req.lens_product_id and not req.prescription and not req.lens_index_id and not addons and not req.tinting_id:
             existing = await s.scalar(select(m.CartItem).where(
                 m.CartItem.user_id == user.user_id, m.CartItem.product_id == product.id,
                 m.CartItem.variant_id == variant.id, m.CartItem.lens_product_id.is_(None),
                 m.CartItem.prescription_id.is_(None),
-                m.CartItem.lens_index_id.is_(None), m.CartItem.lens_type_id.is_(None),
+                m.CartItem.lens_index_id.is_(None), m.CartItem.lens_type_id == lens_choice[1].id,
                 ~select(m.CartAddon.cart_item_id).where(m.CartAddon.cart_item_id == m.CartItem.id).exists(),
                 ~select(m.CartTinting.cart_item_id).where(m.CartTinting.cart_item_id == m.CartItem.id).exists(),
             ).order_by(m.CartItem.id).with_for_update())
@@ -128,11 +109,10 @@ async def add_to_cart(req: CartItemCreate, user: User = Depends(current_user)):
         prescription = await save_prescription(s, user.user_id, req.prescription)
         item = m.CartItem(
             id=gen_id("cit"), user_id=user.user_id, product_id=product.id,
-            variant_id=variant.id, quantity=quantity, lens_product_id=req.lens_product_id,
-            lens_variant_id=lens_variant.id if lens_variant else None,
-            lens_type_id=req.lens_type_id, lens_index_id=req.lens_index_id, prescription_id=prescription.id if prescription else None,
-            lens_normal_price=lens_choice[0].price if lens_choice else None,
-            lens_discount_price=lens_choice[0].discount_price if lens_choice else None,
+            variant_id=variant.id, quantity=quantity,
+            lens_type_id=lens_choice[1].id, prescription_id=prescription.id if prescription else None,
+            lens_normal_price=lens_choice[0].price if lens_choice and lens_choice[0] else None,
+            lens_discount_price=lens_choice[0].discount_price if lens_choice and lens_choice[0] else None,
         )
         s.add(item)
         await s.flush()
@@ -249,9 +229,9 @@ async def get_wishlist(user: User = Depends(current_user)):
         rows = (await s.execute(select(m.Wishlist, m.Product).join(m.Product).where(
             m.Wishlist.user_id == user.user_id, m.Product.is_active.is_(True)
         ).order_by(m.Wishlist.created_at.desc(), m.Wishlist.id).limit(200))).all()
-        return {"items": [{"id": entry.id, "product": {key: row_dict(product)[key] for key in (
-            "id", "name", "slug", "main_image", "price", "discount_price"
-        )}} for entry, product in rows]}
+        from mysql.features import public_products
+        cards=await public_products(s,[product for _,product in rows])
+        return {"items":[{"id":entry.id,"product":card} for (entry,_),card in zip(rows,cards)]}
 
 
 @router.post("/wishlist/{product_id}")

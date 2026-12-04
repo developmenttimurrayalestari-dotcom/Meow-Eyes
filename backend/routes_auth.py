@@ -2,10 +2,10 @@
 from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from database import session_scope, read_session
-from mysql.models import User as SQLUser, UserSession
+from mysql.models import User as SQLUser, UserSession, PasswordReset
 from mysql.api import user_dict
 from mysql.base import utcnow
 from models import RegisterRequest, LoginRequest, PinSetupRequest, PinVerifyRequest, GoogleLoginRequest, User, gen_id
@@ -14,8 +14,8 @@ from google_identity import client_id, require_google_origin, verify_google_cred
 from phone_identity import normalize_phone
 from auth_features import phone_auth_enabled
 from facebook_identity import facebook_config, verify_facebook_token
-from models import FacebookLoginRequest, PasswordSetupRequest
-from auth import authenticated_user
+from models import FacebookLoginRequest, PasswordSetupRequest, PasswordChangeRequest
+from auth import authenticated_user, token_digest
 from mysql import customer_growth as growth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -239,6 +239,46 @@ async def setup_password(req: PasswordSetupRequest, user: User = Depends(authent
         row.password_hash = hashed
         row.updated_at = utcnow()
     return {'ok': True}
+
+
+@router.post('/password/change')
+async def change_password(req: PasswordChangeRequest, request: Request, response: Response,
+                          user: User = Depends(current_user)):
+    token = request.cookies.get('session_token')
+    authorization = request.headers.get('authorization', '')
+    if not token and authorization.lower().startswith('bearer '):
+        token = authorization.split(' ', 1)[1]
+    if not token:
+        raise HTTPException(401, 'Tidak terautentikasi')
+    digest = token_digest(token)
+    async with session_scope() as session:
+        row = await session.scalar(select(SQLUser).where(SQLUser.user_id == user.user_id).with_for_update())
+        if row is None or not row.is_active:
+            raise HTTPException(403, 'Akun dinonaktifkan')
+        # Recheck the session after acquiring the account lock so a revoked
+        # concurrent request cannot change credentials using stale auth data.
+        now = utcnow()
+        active = await session.scalar(select(UserSession.session_id).where(
+            UserSession.user_id == row.user_id, UserSession.token_hash == digest,
+            UserSession.revoked_at.is_(None), UserSession.expires_at > now).with_for_update())
+        if active is None:
+            raise HTTPException(401, 'Sesi telah berakhir. Silakan masuk kembali.')
+        if not row.password_hash:
+            raise HTTPException(409, 'Password akun belum dibuat. Lengkapi pembuatan password terlebih dahulu.')
+        if not await run_in_threadpool(verify_secret, req.current_password, row.password_hash):
+            # A wrong current password must not trigger the client's 401 logout.
+            raise HTTPException(400, 'Password saat ini salah.')
+        if req.password == req.current_password:
+            raise HTTPException(422, 'Password baru harus berbeda dari password saat ini.')
+        row.password_hash = await run_in_threadpool(hash_secret, req.password)
+        row.updated_at = now
+        await session.execute(update(PasswordReset).where(
+            PasswordReset.user_id == row.user_id, PasswordReset.used_at.is_(None)).values(used_at=now))
+        await session.execute(update(UserSession).where(
+            UserSession.user_id == row.user_id, UserSession.token_hash != digest,
+            UserSession.revoked_at.is_(None)).values(revoked_at=now))
+    response.headers['Cache-Control'] = 'no-store'
+    return {'ok': True, 'message': 'Password berhasil diperbarui. Sesi di perangkat lain telah dikeluarkan.'}
 
 
 @router.post("/pin/verify")

@@ -67,7 +67,7 @@ export function OrderTotals({order}){
   return <section className="rounded-2xl bg-meow-bg p-4 sm:p-5" aria-labelledby="admin-order-summary-title" data-testid="admin-order-summary">
     <h3 id="admin-order-summary-title" className="font-heading font-extrabold text-lg mb-4">Ringkasan Pesanan</h3>
     <dl className="space-y-2 text-sm">
-      {totals&&<><Row label="Harga produk" value={formatIDR(totals.product)} testId="admin-order-product-subtotal"/><Row label="Tambahan lensa" value={formatIDR(totals.lens)} testId="admin-order-lens-subtotal"/>{totals.addon>0&&<Row label="Add On" value={formatIDR(totals.addon)} testId="admin-order-addon-subtotal"/>}{totals.tinting>0&&<Row label="Tinting" value={formatIDR(totals.tinting)} testId="admin-order-tinting-subtotal"/>}</>}
+      {totals&&<><Row label="Harga produk" value={formatIDR(totals.product)} testId="admin-order-product-subtotal"/><Row label="Tambahan lensa" value={formatIDR(totals.lens)} testId="admin-order-lens-subtotal"/>{totals.addon>0&&<Row label="Add On" value={formatIDR(totals.addon)} testId="admin-order-addon-subtotal"/>}</>}
       <Row label="Subtotal" value={formatIDR(order.subtotal)} testId="admin-order-subtotal"/>
       {order.vouchers?.map(voucher=><Row key={voucher.voucher_id} label={`${voucher.voucher_type==='cashback'?'Cashback':voucher.voucher_type==='free_shipping'?'Gratis ongkir':'Diskon'} · ${voucher.code}`} value={voucher.voucher_type==='cashback'?`${voucher.cashback_points} poin${voucher.credited_at?' (diterima)':' setelah pesanan selesai'}`:formatIDR(voucher.discount_amount)}/>)}
       <Row label={<><span>Voucher</span>{order.voucher_code&&<span className="block text-xs break-all">{order.voucher_code}</span>}</>} value={`−${formatIDR(order.voucher_discount)}`}/>

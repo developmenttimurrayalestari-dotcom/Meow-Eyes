@@ -46,7 +46,6 @@ import AdminMeowsurement from "./pages/admin/AdminMeowsurement";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminHomeCategories from './pages/admin/AdminHomeCategories';
 import AdminTinting from './pages/admin/AdminTinting';
-import AdminLensProducts from './pages/admin/AdminLensProducts';
 import AdminMenus from './pages/admin/AdminMenus';
 import AdminFooter from './pages/admin/AdminFooter';
 import AdminOrders from "./pages/admin/AdminOrders";
@@ -60,7 +59,7 @@ import FlashSalePage from "./pages/FlashSalePage";
 import FloatingWhatsApp from "./components/FloatingWhatsApp";
 import {
   AdminArticles, AdminKnowledge, AdminReviewsMod, AdminBannersV2, AdminPopupBanners,
-  AdminFAQs, AdminPages, AdminContactSetting, AdminStaff, AdminImport, AdminLensIndexes } from
+  AdminFAQs, AdminPages, AdminContactSetting, AdminStaff, AdminImport } from
 "./pages/admin/AdminContent";
 import ShopNowPage from "./pages/ShopNowPage";
 import ArticleListPage from "./pages/ArticleListPage";
@@ -121,9 +120,9 @@ function AppRouter() {
         <Route path="/admin/contact-setting" element={<AdminContactSetting />} />
         <Route path="/admin/staff" element={<AdminStaff />} />
         <Route path="/admin/import" element={<AdminImport />} />
-        <Route path="/admin/lens-indexes" element={<AdminLensIndexes />} />
+        <Route path="/admin/lens-indexes" element={<Navigate to="/admin/categories" replace />} />
         <Route path="/admin/tinting" element={<AdminTinting />} />
-        <Route path="/admin/lens-products" element={<AdminLensProducts />} />
+        <Route path="/admin/lens-products" element={<Navigate to="/admin/categories" replace />} />
       </Route>
 
       {/* Customer routes within MainLayout */}

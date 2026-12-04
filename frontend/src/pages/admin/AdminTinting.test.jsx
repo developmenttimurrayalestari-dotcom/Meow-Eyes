@@ -14,14 +14,16 @@ const form=()=>document.querySelector('[data-testid=tinting-form]');
 beforeEach(async()=>{jest.clearAllMocks();api.get.mockResolvedValue({data:{version:0,items:[item]}});host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);await act(async()=>root.render(<AdminTinting/>));});
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();jest.restoreAllMocks();});
 
-test('edits the color name, HEX and price with an unchanged master version',async()=>{
+test('edits color identification without displaying or submitting a legacy price',async()=>{
   await click(host.querySelector('[aria-label="Edit tinting 04S"]'));
   await type(field(form(),'Nama warna'),'Black Baru');
   await type(field(form(),'HEX warna solid'),'#112233');
-  await type(field(form(),'Harga tambahan'),'75000');
+  expect(form().textContent).not.toContain('Harga');
+  expect(host.textContent).not.toContain('Rp');
   api.put.mockResolvedValue({data:{version:1,items:[{...item,name:'Black Baru',hex_color:'#112233',additional_price:75000}]}});
   await act(async()=>form().dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
-  expect(api.put).toHaveBeenCalledWith('/admin/tinting/black',expect.objectContaining({version:0,name:'Black Baru',hex_color:'#112233',additional_price:75000}));
+  expect(api.put).toHaveBeenCalledWith('/admin/tinting/black',expect.objectContaining({version:0,name:'Black Baru',hex_color:'#112233'}));
+  expect(api.put.mock.calls[0][1]).not.toHaveProperty('additional_price');
   expect(form()).toBeNull();expect(host.textContent).toContain('Black Baru');
 });
 
@@ -39,7 +41,8 @@ test('can add a color and delete it using a confirmed versioned request',async()
   await type(field(form(),'Kode warna'),'NEW');await type(field(form(),'Nama warna'),'New Color');
   api.post.mockResolvedValue({data:{version:1,items:[item,{...item,id:'new',code:'NEW',name:'New Color'}]}});
   await act(async()=>form().dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
-  expect(api.post).toHaveBeenCalledWith('/admin/tinting',expect.objectContaining({code:'NEW',name:'New Color',additional_price:60000}));
+  expect(api.post).toHaveBeenCalledWith('/admin/tinting',expect.objectContaining({code:'NEW',name:'New Color'}));
+  expect(api.post.mock.calls[0][1]).not.toHaveProperty('additional_price');
   jest.spyOn(window,'confirm').mockReturnValue(true);
   api.delete.mockResolvedValue({data:{version:2,items:[item]}});
   await click(host.querySelector('[aria-label="Hapus tinting NEW"]'));

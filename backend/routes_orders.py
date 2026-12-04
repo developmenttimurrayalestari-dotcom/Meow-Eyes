@@ -31,7 +31,7 @@ async def _calc_cart_subtotal(user_id: str, selected_ids: list[str] | None = Non
             "cart_id": item.cart.id, "product": await product_dict(s, item.product),
             "variant": row_dict(item.variant), "quantity": item.cart.quantity,
             "unit_price": float(item.unit_price), "subtotal": float(item.subtotal),
-            "lens_product": await product_dict(s, item.lens_product) if item.lens_product else None,
+            "lens_product": None,
             "lens_price": float(item.lens_price),
             "prescription": await prescription_payload(s, item.cart.prescription_id),
         } for item in items]

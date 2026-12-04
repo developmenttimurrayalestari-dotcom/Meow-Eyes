@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Palette, X } from 'lucide-react';
-import { api, apiError, formatIDR } from '../lib/api';
+import { api, apiError } from '../lib/api';
 import FormField from './FormField';
 import TintingSwatch, { TintingDetails, TINTING_GROUPS } from './TintingSwatch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
@@ -23,12 +23,12 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
   const filtered=(colors || []).filter(color => (!kind || color.kind === kind) && (!group || color.group === group)
     && `${color.code} ${color.name}`.toLowerCase().includes(search.toLowerCase().trim()));
   const feedback = <>
-    {busy && <p role="status" className="text-xs">Menyimpan tinting dan memperbarui harga…</p>}
+    {busy && <p role="status" className="text-xs">Menyimpan pilihan tinting…</p>}
     {error && <div role="alert" className="text-sm text-red-600 space-y-2"><p>{error}</p><div className="flex gap-4"><button type="button" onClick={()=>save(pending)} disabled={disabled || busy} className="underline">Coba simpan lagi</button><button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="underline flex items-center gap-1"><X size={13}/>Tanpa tinting</button></div></div>}
   </>;
   return <div className="rounded-2xl border border-meow-midnight/10 p-4 space-y-3" data-testid={`tinting-${item.id}`}>
     <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-sm">{item.product.name}</h3>
-      <p className="text-xs text-meow-gray">{item.quantity > 1 ? `Satu warna berlaku untuk seluruh ${item.quantity} produk pada baris ini. Biaya dihitung × ${item.quantity}.` : 'Pilih satu warna tinting untuk produk ini (opsional).'}</p>
+      <p className="text-xs text-meow-gray">{item.quantity > 1 ? `Satu warna berlaku untuk seluruh ${item.quantity} produk pada baris ini.` : 'Pilih satu warna tinting untuk produk ini (opsional).'}</p>
     </div>{item.tinting && <button type="button" onClick={()=>save(null)} disabled={disabled || busy} className="shrink-0 text-xs text-red-600 underline" aria-label={`Hapus tinting ${item.product.name}`}>Hapus tinting</button>}</div>
     <TintingDetails tinting={item.tinting} />
     <Dialog open={open} onOpenChange={nextOpen=>{if (busy) return;setOpen(nextOpen);if (nextOpen && !colors && !loading) load();}}>
@@ -39,7 +39,7 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
     <DialogContent className="flex w-[calc(100%_-_2rem)] max-w-4xl max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0" data-testid={`tinting-dialog-${item.id}`}>
       <DialogHeader className="shrink-0 border-b px-5 py-5 pr-12 text-left sm:px-6 sm:pr-12">
         <DialogTitle>Pilih warna tinting</DialogTitle>
-        <DialogDescription>{item.product.name}. Pilih satu warna untuk sepasang lensa. Biaya tambahan dihitung per produk. Warna pada layar merupakan ilustrasi.</DialogDescription>
+        <DialogDescription>{item.product.name}. Pilih satu warna untuk mengidentifikasi tinting lensa yang diinginkan. Warna pada layar merupakan ilustrasi.</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
       <fieldset disabled={disabled || busy} className="grid sm:grid-cols-3 gap-3">
@@ -56,7 +56,6 @@ export function TintingPicker({ item, colors, load, loading, loadError, onSaved,
             <div className="flex items-center justify-between gap-2"><input type="radio" name={`tinting-${item.id}`} checked={current===color.id} onChange={()=>save(color.id)} className="shrink-0" /><span className="min-w-0 break-all text-xs font-semibold">{color.code}</span></div>
             <TintingSwatch color={color}/><span className="block text-xs font-bold">{color.name}</span>
             <span className="block text-xs text-meow-gray">{color.kind==='gradient'?'Gradasi':'Solid'} · {TINTING_GROUPS[color.group]}</span>
-            <span className="block text-sm font-bold text-meow-salmon">+ <span className="conveythis-no-translate notranslate" translate="no">{formatIDR(color.additional_price)}</span></span>
           </label>)}
         </div>
       </fieldset>}
@@ -81,7 +80,7 @@ export default function CheckoutTinting({ items, onSaved, onDirtyChange, disable
   if (!eligible.length) return null;
   return <section className="bg-white rounded-3xl p-5 md:p-6 space-y-4" data-testid="checkout-tinting">
     <div><h2 className="font-heading font-extrabold text-xl flex items-center gap-2"><Palette className="h-5 w-5 text-meow-salmon"/>Tinting Lensa (Opsional)</h2>
-      <p className="mt-1 text-sm text-meow-gray">Tambahkan warna solid atau gradasi untuk masing-masing item. Biaya tinting dihitung terpisah dari lensa dan Add On, per produk untuk sepasang lensa.</p>
+      <p className="mt-1 text-sm text-meow-gray">Pilih warna solid atau gradasi untuk mengidentifikasi tinting pada masing-masing item.</p>
       <p className="mt-1 text-xs text-meow-gray">Warna layar merupakan ilustrasi; hasil lensa dapat berbeda karena pencahayaan, bahan lensa, dan coating.</p></div>
     {eligible.map(item=><TintingPicker key={item.id} item={item} colors={colors} load={load} loading={loading} loadError={error} onSaved={onSaved} onDirtyChange={onDirtyChange} disabled={disabled}/>)}
   </section>;

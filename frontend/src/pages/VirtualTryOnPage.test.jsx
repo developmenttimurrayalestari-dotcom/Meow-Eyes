@@ -30,7 +30,7 @@ test('hiding details and changing frames preserve the camera and selected cart v
   await act(async () => second.click());
   expect(host.querySelector('[data-testid="studio"]')).toBe(studio);
   expect(studio.querySelector('input').value).toBe('active-stream-1');
-  expect(studio.textContent).toContain('Rp 2001');
+  expect(studio.textContent).toContain('Rp 1001');
   expect(details.hidden).toBe(true);
   await act(async () => show.click());
   expect(details.hidden).toBe(false);

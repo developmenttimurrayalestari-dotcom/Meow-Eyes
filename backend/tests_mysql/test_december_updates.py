@@ -72,8 +72,8 @@ def test_server_requires_matching_type_and_index_and_frame_only_bypasses_package
             async with client(d['user'],router) as c:
                 base={'product_id':d['frame'],'variant_id':d['vf'],'quantity':1}
                 assert (await c.post('/api/cart',json=base)).status_code==422
-                assert (await c.post('/api/cart',json={**base,'lens_type_id':kind,'lens_index_id':d['index']})).status_code==422
-                assert (await c.post('/api/cart',json={**base,'lens_type_id':plain,'lens_index_id':d['index']})).status_code==422
+                assert (await c.post('/api/cart',json={**base,'lens_type_id':kind})).status_code==422
+                assert (await c.post('/api/cart',json={**base,'lens_type_id':plain,'lens_index_id':d['index']})).status_code==410
                 assert (await c.post('/api/cart',json={**base,'lens_type_id':plain,'tinting_id':'tinting-04s'})).status_code==422
                 response=await c.post('/api/cart',json={**base,'lens_type_id':plain})
                 assert response.status_code==200,response.text
@@ -92,7 +92,7 @@ def test_disabled_tinting_is_rejected_even_if_requested_directly():
             async with session_scope() as s:(await s.get(m.Category,kind)).enable_tinting=False
             async with client(d['user'],router,tinting) as c:
                 result=await c.post('/api/cart',json={'product_id':d['frame'],'variant_id':d['vf'],'quantity':1,'lens_type_id':kind,
-                    'lens_index_id':d['index'],'tinting_id':'tinting-04s'})
+                    'tinting_id':'tinting-04s'})
                 assert result.status_code==422
                 assert (await c.patch('/api/cart/'+d['cart']+'/tinting',json={'tinting_id':'tinting-04s'})).status_code==422
     asyncio.run(run())

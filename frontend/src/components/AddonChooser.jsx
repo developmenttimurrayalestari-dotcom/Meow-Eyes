@@ -39,8 +39,8 @@ export default function AddonChooser({ quantity, onConfirm, onClose, busy }) {
         {error ? <p role="alert">{error}</p> : loading ? <p role="status">{"Memuat Add On…"}</p> : !items.length ? <p>{"Belum ada Add On tersedia. Anda dapat melanjutkan dengan produk utama."}</p> : items.map((p) => {
           const choice = selected[p.id];const variants = (p.variants || []).filter((v) => v.is_active !== false && Number(v.stock) - Number(v.reserved || 0) >= quantity);
           const variant = variants.find((v) => v.id === choice?.variant_id) || variants[0];
-          const price = p.flash_sale_available >= quantity && p.flash_sale_price != null ? p.flash_sale_price : variant?.price_override ?? p.discount_price ?? p.price;
-          const choose = (v) => setSelected((prev) => ({ ...prev, [p.id]: { product_id: p.id, variant_id: v.id, name: p.name, price: p.flash_sale_available >= quantity && p.flash_sale_price != null ? p.flash_sale_price : v.price_override ?? p.discount_price ?? p.price } }));
+          const price = p.flash_sale_available >= quantity && p.flash_sale_price != null ? p.flash_sale_price : p.discount_price ?? p.price;
+          const choose = (v) => setSelected((prev) => ({ ...prev, [p.id]: { product_id: p.id, variant_id: v.id, name: p.name, price: p.flash_sale_available >= quantity && p.flash_sale_price != null ? p.flash_sale_price : p.discount_price ?? p.price } }));
           return <div key={p.id} className={`border rounded-2xl p-3 flex gap-3 ${choice ? 'border-meow-salmon bg-rose-50' : ''}`}>
             <label className="flex flex-col items-center gap-1 text-xs"><span>{"Pilih"}</span><input type="checkbox" aria-label={`Tambahkan ${p?.["name"]}`} checked={!!choice} disabled={busy || !variant} onChange={(e) => {if (e.target.checked) choose(variant);else setSelected((prev) => {const next = { ...prev };delete next[p.id];return next;});}} /></label>
             <img src={imageSrc(p.main_image)} alt="" className="h-16 w-16 rounded-xl object-cover" />

@@ -11,11 +11,13 @@ from models import User
 from mysql import models as m
 from mysql.api import order_dict
 from mysql.commerce import create_checkout
-from mysql.lens_preview import LINKS_KEY
+from mysql.lens_type_simulator import KEY as LINKS_KEY
 from integrations import lens_simulator
 from routes_lens_products import router as lens_router
 from routes_lens_preview import router as preview_router
 from routes_shopping import router as cart_router
+from routes_admin import router as admin_router
+from routes_catalog import router as catalog_router
 from routes_tinting import router as configuration_router
 from tests_mysql.sql_helpers import isolated_database
 from tests_mysql.commerce_scenarios import seed_commerce_fixture
@@ -34,14 +36,18 @@ async def fixture(monkeypatch):
     monkeypatch.setattr(lens_simulator,'catalog',catalog)
     d=await seed_commerce_fixture(bundle=True)
     async with session_scope() as s:
+        kind=await s.scalar(select(m.Category).where(m.Category.group_type=='lens_type',m.Category.code=='single-vision'))
+        d['type']=kind.id
+        s.add(m.ProductCategory(product_id=d['frame'],category_id=kind.id))
+        (await s.get(m.CartItem,d['cart'])).lens_type_id=kind.id
         index=await s.get(m.LensIndex,d['index']);index.name='Leinz Internal Name';index.description='Leinz private description'
         eye=await s.scalar(select(m.PrescriptionEye).where(m.PrescriptionEye.prescription_id==d['rx'],m.PrescriptionEye.eye=='left'))
         eye.axis=90
-        s.add(m.Setting(key=LINKS_KEY,is_public=False,value={'links':{d['index']:{'sku_id':'private-sku','design':'single_vision'}}}))
+        s.add(m.Setting(key=LINKS_KEY,is_public=False,value={'links':{d['type']:{'sku_id':'private-sku','index':'1.60','design':'single_vision'}}}))
         s.add(m.ProductFrameSpecification(product_id=d['frame'],a=52,b=38,dbl=18,enabled=True,version=1))
     auth={'user':d['user']}
     app=FastAPI();app.dependency_overrides[current_user]=lambda:auth['user']
-    for router in (lens_router,preview_router,cart_router,configuration_router):app.include_router(router,prefix='/api')
+    for router in (lens_router,preview_router,cart_router,configuration_router,admin_router,catalog_router):app.include_router(router,prefix='/api')
     return d,auth,httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test'),data
 
 
@@ -85,7 +91,7 @@ def test_photo_notes_missing_frame_and_unsupported_design_use_explicit_plano(mon
                 assert result['mode']=='prescription' and not result['frame']['actual_dimensions'] and result['eyes']['R']['sph']==-2
                 async with session_scope() as s:
                     (await s.get(m.ProductFrameSpecification,d['frame'])).enabled=True
-                    (await s.get(m.Setting,LINKS_KEY)).value={'links':{d['index']:{'sku_id':'private-sku','design':'illustration'}}}
+                    (await s.get(m.Setting,LINKS_KEY)).value={'links':{d['type']:{'sku_id':'private-sku','index':'1.60','design':'illustration'}}}
                 assert (await client.get('/api/cart/'+d['cart']+'/lens-preview')).json()['mode']=='unavailable'
     asyncio.run(run())
 
@@ -112,7 +118,7 @@ def test_product_configuration_edit_updates_preview_without_sku_mapping_or_frame
                 (await s.get(m.Setting,LINKS_KEY)).value={'links':{}}
                 (await s.get(m.ProductFrameSpecification,d['frame'])).enabled=False
             async with client:
-                response=await client.patch('/api/cart/'+d['cart']+'/configuration',json={'quantity':1,'variant_id':d['vf'],'lens_index_id':d['index'],'prescription':{'od_sph':-4,'od_cyl':0,'os_sph':-6,'os_cyl':-1,'os_axis':90}})
+                response=await client.patch('/api/cart/'+d['cart']+'/configuration',json={'quantity':1,'variant_id':d['vf'],'lens_type_id':d['type'],'prescription':{'od_sph':-4,'od_cyl':0,'os_sph':-6,'os_cyl':-1,'os_axis':90}})
                 assert response.status_code==200,response.text
                 result=await client.get('/api/cart/'+d['cart']+'/lens-preview')
                 data=result.json()
@@ -148,16 +154,16 @@ def test_admin_mapping_validates_live_sku_index_and_keeps_names_private(monkeypa
                 auth['user']=User(user_id=d['admin'],name='Admin',role='super_admin')
                 catalog=(await client.get('/api/admin/lens-simulator/catalog')).json()
                 assert catalog['read_only'] and catalog['skus'][0]['name']=='Leinz Secret Lens'
-                listing=(await client.get('/api/admin/lens-products')).json()
-                item=next(row for row in listing['items'] if row['id']==d['index'])
-                assert item['name']=='Leinz Internal Name' and item['simulator_sku_id']=='private-sku'
-                endpoint='/api/admin/lens-products/'+d['index']
-                body={'version':0,'lens_type':'clear','index_value':'1.67','additional_price':60000,'simulator_sku_id':'private-sku','simulation_design':'single_vision'}
+                listing=(await client.get('/api/admin/categories',params={'group_type':'lens_type'})).json()
+                item=next(row for row in listing['categories'] if row['id']==d['type'])
+                assert item['simulator_sku_id']=='private-sku' and item['simulator_index']=='1.60'
+                endpoint='/api/admin/categories/'+d['type']
+                body={'name':item['name'],'group_type':'lens_type','simulator_sku_id':'private-sku','simulator_index':'1.67','simulation_design':'single_vision'}
                 assert (await client.put(endpoint,json=body)).status_code==422
-                body['index_value']='1.60'
+                body['simulator_index']='1.60'
                 assert (await client.put(endpoint,json=body)).status_code==200
                 auth['user']=d['user']
-                public=(await client.get('/api/products/'+d['frame']+'/optical-options')).json()
+                public=(await client.get('/api/products/'+d['frame'])).json()
                 assert 'Leinz' not in json.dumps(public) and 'private-sku' not in json.dumps(public)
                 async with read_session() as s:
                     setting=await s.get(m.Setting,LINKS_KEY)
@@ -175,5 +181,6 @@ def test_customer_order_masks_lens_names_and_admin_preserves_purchase_snapshots(
             assert 'Leinz' not in json.dumps(order)
             async with read_session() as s:
                 saved=await order_dict(s,await s.get(m.Order,order['id']),private_lenses=True)
-                assert any(component['lens_index_name']=='Leinz Internal Name' for row in saved['items'] for component in row['components'])
+                assert saved['items'][0]['lens_type_price']['lens_type_id']==d['type']
+                assert all(component['lens_index_id'] is None for row in saved['items'] for component in row['components'])
     asyncio.run(run())

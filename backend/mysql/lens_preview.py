@@ -9,23 +9,6 @@ from mysql import models as m
 from mysql.commerce import prescription_payload
 from mysql.lens_frame import frame_artwork
 
-LINKS_KEY='catalog.lens_simulator.links'
-
-
-async def links(s):
-    row=await s.get(m.Setting,LINKS_KEY)
-    return dict((row.value or {}).get('links',{})) if row else {}
-
-
-async def write_link(s,index_id,sku_id,design,user_id):
-    row=await s.get(m.Setting,LINKS_KEY,with_for_update=True)
-    mapping=dict((row.value or {}).get('links',{})) if row else {}
-    if sku_id:mapping[index_id]={'sku_id':sku_id,'design':design}
-    else:mapping.pop(index_id,None)
-    if row is None:row=m.Setting(key=LINKS_KEY,is_public=False);s.add(row)
-    row.value={'links':mapping};row.updated_by=user_id
-
-
 async def validate_link(sku_id,index):
     try:data=await lens_simulator.catalog(refresh=True)
     except lens_simulator.SimulatorUnavailable as error:raise HTTPException(503,str(error)) from None
@@ -113,15 +96,18 @@ async def preview(s,user_id,item_id):
     item=await s.scalar(select(m.CartItem).where(m.CartItem.id==item_id,m.CartItem.user_id==user_id))
     if not item:raise HTTPException(404,'Item keranjang tidak ditemukan.')
     product=await s.get(m.Product,item.product_id)
-    index=await s.get(m.LensIndex,item.lens_index_id) if item.lens_index_id else None
-    if not product or not index:raise HTTPException(404,'Pilihan lensa belum tersedia pada item ini.')
-    mapping=(await links(s)).get(index.id,{})
+    from .lens_type_simulator import links as type_links
+    from .product_lenses import frame_only
+    kind=await s.get(m.Category,item.lens_type_id) if item.lens_type_id else None
+    if not product or not kind or frame_only(kind):raise HTTPException(404,'Pilih Jenis Lensa pada halaman produk terlebih dahulu.')
+    mapping=(await type_links(s)).get(kind.id,{})
+    index_value=mapping.get('index')
     data=None
     if mapping.get('sku_id'):
         try:data=await lens_simulator.catalog()
         except lens_simulator.SimulatorUnavailable:pass
     sku=next((row for row in (data or {}).get('skus',[]) if row.get('id')==mapping.get('sku_id') and row.get('active') is not False),None)
-    variant=next((row for row in (sku or {}).get('variants',[]) if row.get('index')==index.index_value and row.get('enabled')),None)
+    variant=next((row for row in (sku or {}).get('variants',[]) if row.get('index')==index_value and row.get('enabled')),None)
     default=await s.get(m.ProductFrameSpecification,product.id)
     override=await s.get(m.ProductVariantFrameSpecification,item.variant_id) if item.variant_id else None
     spec=override or default
@@ -173,6 +159,7 @@ async def preview(s,user_id,item_id):
     source_eligible=all(value is not None for value in optical_profiles.values())
     if not source_eligible:optical_profiles={side:{} for side in ('R','L')}
     notices=[]
+    if not index_value:notices.append('Ilustrasi bahan umum; pemetaan SKU simulator untuk Jenis Lensa ini belum diatur toko.')
     if mode=='prescription' and not source_eligible:notices.append('Perkiraan dasar mengikuti angka resep Anda; data bahan lensa khusus belum dapat dicocokkan.')
     if not actual_geometry:notices.append('Ukuran frame masih perkiraan. Ketebalan dapat berubah setelah ukuran frame sebenarnya tersedia.')
     if mode=='unavailable':notices.append('Angka resep Anda tetap ditampilkan. Preview ketebalan belum dapat dihitung karena resep belum lengkap atau membutuhkan desain lensa khusus.')
@@ -181,7 +168,7 @@ async def preview(s,user_id,item_id):
     from mysql.tinting import cart_tintings
     tinting=(await cart_tintings(s,[item])).get(item.id) if tint else None
     appearance={key:tinting.get(key) for key in ('hex_color','mid_hex_color','bottom_hex_color','kind')} if tinting else None
-    return {'mode':mode,'index':number(index.index_value),'frame':{'a':a,'b':b,'dbl':dbl,'actual_dimensions':actual_geometry,'dimension_source':dimension_source,'points':points,'points_by_eye':by_eye,'contour_mode':'vector' if by_eye else shape.get('contourMode','raster') if shape else 'raster','artwork':artwork},
+    return {'mode':mode,'index':number(index_value) or 1.56,'frame':{'a':a,'b':b,'dbl':dbl,'actual_dimensions':actual_geometry,'dimension_source':dimension_source,'points':points,'points_by_eye':by_eye,'contour_mode':'vector' if by_eye else shape.get('contourMode','raster') if shape else 'raster','artwork':artwork},
             'eyes':eyes,'optical_centers':centers,'optical_profiles':{side:value or {} for side,value in optical_profiles.items()},'pd_source':pd_source,'appearance':appearance,
             'production_verified':False,'source_eligible':source_eligible,'estimation':'catalog' if source_eligible else 'basic','notices':notices,'simulation_available':mode!='unavailable',
             'notice':'Estimasi berdasarkan ukuran resep tersimpan.' if mode=='prescription' else notices[-1] if mode=='unavailable' else 'Ilustrasi umum menggunakan resep 0.00 / plano; tampilan ini bukan perhitungan ukuran resep pesanan Anda.'}

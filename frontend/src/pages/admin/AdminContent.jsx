@@ -1,7 +1,6 @@
 import {AdminModalBackdrop} from "../../components/AdminDialog";
 import AdminCreateReview from "../../components/AdminCreateReview";
 import FormField from "../../components/FormField";
-import { Navigate } from 'react-router-dom';
 import React, { useCallback, useEffect, useState } from "react";
 import { api, API_BASE } from "../../lib/api";
 import { Plus, Trash2, Edit2, FileText, BookOpen, Ticket } from "lucide-react";
@@ -679,6 +678,3 @@ export const AdminImport = () => {
     </div>
   );
 };
-
-// Keep existing bookmarks while using one lens management page.
-export const AdminLensIndexes = () => <Navigate to="/admin/lens-products" replace />;

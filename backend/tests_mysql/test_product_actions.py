@@ -96,9 +96,9 @@ def test_pending_bundle_payment_can_complete_after_products_are_deleted(monkeypa
             async with read_session() as s:
                 saved = await s.get(m.Order,order['id'])
                 assert saved.payment_status == 'paid' and float(saved.total) == order['total']
-                for key in ('vf','vl'):
+                for key,expected in (('vf',4),('vl',5)):
                     variant = await s.get(m.ProductVariant,d[key])
-                    assert variant.stock == 4 and variant.reserved == 0
+                    assert variant.stock == expected and variant.reserved == 0
                 assert (await s.get(m.Product,d['frame'])).deleted_at is not None
                 assert (await s.get(m.Product,d['lens'])).deleted_at is not None
     asyncio.run(run())

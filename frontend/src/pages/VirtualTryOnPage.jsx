@@ -59,7 +59,7 @@ export default function VirtualTryOnPage() {
   sort((a, b) => Number(Boolean(b.variant_id)) - Number(Boolean(a.variant_id))), [selected, variantId]);
   // Swapping frame assets keeps the camera component and its stream mounted.
   const studioAssets = assets.length ? assets : selected?.try_on_assets || [];
-  const price = selected ? selected.flash_sale_price ?? variant?.price_override ?? selected.discount_price ?? selected.price : 0;
+  const price = selected ? selected.flash_sale_price ?? selected.discount_price ?? selected.price : 0;
   const buy = async () => {
     if (!user) {navigate('/login?redirect=/virtual-try-on');return;}
     if (!variant || stock < 1 || busy) return;

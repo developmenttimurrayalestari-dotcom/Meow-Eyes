@@ -403,14 +403,9 @@ def test_dashboard_promotion_and_export_routes_execute_relational_queries():
                 "price": 20, "discount_price": 0, "product_type": "lens", "variants": [{"sku": "LENS-V", "stock": 2}]})
             assert lens.status_code == 200, lens.text
             index = await client.post("/api/admin/lens/indexes", json={"name": "Normal", "index_value": "1.56", "additional_price": 10})
-            assert index.status_code == 200, index.text
+            assert index.status_code == 410, index.text
             bundle = await client.get("/api/lens/recommended-bundle/product")
-            assert bundle.status_code == 200, bundle.text
-            assert bundle.json()["picks"][0]["lens_price"] == 0
-            # The active frame Flash Sale is authoritative for a one-frame
-            # bundle too: frame 80 + the free lens + index surcharge 10.
-            assert bundle.json()["picks"][0]["frame_price"] == 80
-            assert bundle.json()["picks"][0]["bundle_total"] == 90
+            assert bundle.status_code == 410, bundle.text
             faq = await client.post("/api/admin/faqs", json={"question": "How?", "answer": "Here"})
             assert faq.status_code == 200, faq.text
             page = await client.post("/api/admin/pages", json={"title": "About", "content": "Body"})
@@ -449,7 +444,7 @@ def test_dashboard_promotion_and_export_routes_execute_relational_queries():
                      "payment-chart", "shipment-chart", "game-chart", "roulette-chart")]
             for path in paths:
                 response = await client.get("/api" + path)
-                assert response.status_code == 200, (path, response.status_code, response.text)
+                assert response.status_code == (410 if path.startswith(("/lens/","/admin/lens/")) else 200), (path, response.status_code, response.text)
             summary = (await client.get("/api/admin/dashboard/summary")).json()
             assert summary["sales_today"] == 100.1 and summary["orders_today"] == 1
             for name in ("sales", "inventory", "flash-sales", "roulette", "games", "newsletter", "users", "points"):

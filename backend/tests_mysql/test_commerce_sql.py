@@ -43,17 +43,18 @@ def test_bundle_checkout_snapshots_and_decimal_totals():
             d = await seed_commerce_fixture()
             result = await create_checkout(d["alice"], d["req"])
             order = result["order"]
-            assert order["subtotal"] == 2500.70 and order["total"] == 16500.70
+            assert order["subtotal"] == 2000.20 and order["total"] == 16000.20
             assert order["address"]["recipient"] == "alice"
             item = order["items"][0]
             assert item["prescription"]["od_sph"] == -1.25
-            assert [c["component_type"] for c in item["components"]] == ["primary", "lens"]
-            assert item["components"][1]["unit_price"] == 250.25
+            assert [c["component_type"] for c in item["components"]] == ["primary"]
+            assert item["components"][0]["unit_price"] == 1000.10
+            assert item["components"][0]["lens_index_id"] is None
             async with read_session() as s:
-                assert (await s.get(m.Order, order["id"])).subtotal == Decimal("2500.70")
+                assert (await s.get(m.Order, order["id"])).subtotal == Decimal("2000.20")
                 assert (await s.get(m.ProductVariant, d["vf"])).reserved == 2
-                assert (await s.get(m.ProductVariant, d["vl"])).reserved == 2
-                assert await s.scalar(select(func.count()).select_from(m.StockReservation).where(m.StockReservation.order_id == order["id"])) == 2
+                assert (await s.get(m.ProductVariant, d["vl"])).reserved == 0
+                assert await s.scalar(select(func.count()).select_from(m.StockReservation).where(m.StockReservation.order_id == order["id"])) == 1
                 snapshot = await s.scalar(select(m.OrderItemPrescription.prescription_id).where(m.OrderItemPrescription.order_id == order["id"]))
                 assert snapshot != d["rx"]
                 assert (await s.get(m.Prescription, snapshot)).is_order_snapshot
@@ -179,12 +180,12 @@ def test_payment_confirmation_only_sells_and_ships_once():
                 assert product.sold_count == 2 and product.sold_count_adjustment == 100
                 from mysql.features import public_products
                 assert (await public_products(s, [product]))[0]['sold_count'] == 102
-                for variant_id in (d["vf"], d["vl"]):
+                for variant_id,expected in ((d["vf"],3),(d["vl"],5)):
                     variant = await s.get(m.ProductVariant, variant_id)
-                    assert (variant.stock, variant.reserved) == (3, 0)
+                    assert (variant.stock, variant.reserved) == (expected, 0)
                 assert await s.scalar(select(func.count()).select_from(m.Shipment)) == 1
                 assert await s.scalar(select(func.count()).select_from(m.PaymentLog).where(m.PaymentLog.action == "webhook_paid")) == 1
-                assert await s.scalar(select(func.count()).select_from(m.StockMovement).where(m.StockMovement.type == "sold")) == 2
+                assert await s.scalar(select(func.count()).select_from(m.StockMovement).where(m.StockMovement.type == "sold")) == 1
             with pytest.raises(HTTPException):
                 await expire_order(order["id"], "cancelled", owner_id=d["alice"])
     asyncio.run(run())
@@ -285,12 +286,13 @@ def test_cart_rejects_foreign_variant_and_keeps_lens_config_separate():
             d = await seed_commerce_fixture()
             with pytest.raises(HTTPException):
                 await add_to_cart(CartItemCreate(product_id=d["frame"], variant_id=d["vl"]), d["user"])
-            request = CartItemCreate(product_id=d["frame"], variant_id=d["vf"], lens_product_id=d["lens"], lens_index_id=d["index"], quantity=1)
+            request = CartItemCreate(product_id=d["frame"], variant_id=d["vf"], prescription={"notes":"Separate prescription"}, quantity=1)
             first = await add_to_cart(request, d["user"])
             second = await add_to_cart(request, d["user"])
             assert first["id"] != second["id"]
             async with read_session() as s:
-                assert (await s.get(m.CartItem, first["id"])).lens_variant_id == d["vl"]
+                assert (await s.get(m.CartItem, first["id"])).lens_variant_id is None
+                assert (await s.get(m.CartItem, first["id"])).prescription_id is not None
     asyncio.run(run())
 
 
@@ -439,10 +441,10 @@ def test_cart_and_order_http_contract_uses_existing_urls_and_json_numbers():
                 response = await client.get("/api/cart")
                 assert response.status_code == 200
                 cart = response.json()
-                assert cart["items"][0]["unit_price"] == 1250.35
-                assert cart["items"][0]["lens_product"]["id"] == d["lens"]
+                assert cart["items"][0]["unit_price"] == 1000.10
+                assert cart["items"][0]["lens_product"] is None
                 preview = await client.post("/api/checkout/preview", json=d["req"].model_dump(exclude={"pin"}))
-                assert preview.status_code == 200 and preview.json()["total"] == 16500.70
+                assert preview.status_code == 200 and preview.json()["total"] == 16000.20
                 order = (await create_checkout(d["alice"], d["req"]))["order"]
                 detail = await client.get("/api/orders/" + order["id"])
                 assert detail.status_code == 200 and detail.json()["order"]["items"][0]["quantity"] == 2

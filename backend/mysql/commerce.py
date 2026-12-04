@@ -201,14 +201,6 @@ def variant_label(variant: m.ProductVariant) -> str | None:
     return " · ".join(x for x in (variant.color, variant.lens_type) if x) or None
 
 
-def base_price(product: m.Product, variant: m.ProductVariant) -> Decimal:
-    if variant.price_override is not None:
-        return money(variant.price_override)
-    if product.discount_price is not None:
-        return money(product.discount_price)
-    return money(product.price)
-
-
 async def resolve_variant(
     s: AsyncSession, product: m.Product, variant_id: str | None, *, lens: bool = False,
 ) -> m.ProductVariant:
@@ -234,20 +226,13 @@ class PricedItem:
     product: m.Product
     variant: m.ProductVariant
     frame_price: Decimal
-    lens_product: m.Product | None = None
-    lens_variant: m.ProductVariant | None = None
-    lens_index: m.LensIndex | None = None
     lens_price: Decimal = ZERO
-    index_surcharge: Decimal = ZERO
     flash_item: m.FlashSaleItem | None = None
     addons: list = field(default_factory=list)
     tinting: dict | None = None
     lens_type_price: dict | None = None
+    lens_kind: Any = None
     configuration_error: str | None = None
-
-    @property
-    def tinting_price(self):
-        return money(self.tinting['additional_price']) if self.tinting else ZERO
 
     @property
     def has_flash(self):
@@ -259,7 +244,7 @@ class PricedItem:
 
     @property
     def unit_price(self) -> Decimal:
-        return self.frame_price + self.lens_price + self.addon_price + self.tinting_price
+        return self.frame_price + self.lens_price + self.addon_price
 
     @property
     def subtotal(self) -> Decimal:
@@ -296,7 +281,6 @@ class CheckoutQuote:
             "product_subtotal": float(sum((item.frame_price * item.cart.quantity for item in self.items), ZERO)),
             "lens_subtotal": float(sum((item.lens_price * item.cart.quantity for item in self.items), ZERO)),
             "addon_subtotal": float(sum((item.addon_price * item.cart.quantity for item in self.items), ZERO)),
-            "tinting_subtotal": float(sum((item.tinting_price * item.cart.quantity for item in self.items), ZERO)),
             "voucher": row_dict(self.voucher) if self.voucher else None,
             "voucher_discount": float(self.voucher_discount),
             "vouchers": [row_dict(row) for row in self.vouchers],
@@ -337,7 +321,7 @@ async def priced_cart(
     tintings = await cart_tintings(s, carts, lock=lock)
     addon_rows = (await s.scalars(select(m.CartAddon).where(m.CartAddon.cart_item_id.in_([c.id for c in carts]))
         .order_by(m.CartAddon.cart_item_id, m.CartAddon.product_id))).all()
-    product_ids = sorted({pid for c in carts for pid in (c.product_id, c.lens_product_id) if pid} | {a.product_id for a in addon_rows})
+    product_ids = sorted({c.product_id for c in carts} | {a.product_id for a in addon_rows})
     product_query = select(m.Product).where(m.Product.id.in_(product_ids)).order_by(m.Product.id)
     variant_query = select(m.ProductVariant).where(
         m.ProductVariant.product_id.in_(product_ids)
@@ -359,6 +343,9 @@ async def priced_cart(
     if lock:
         flash_query = flash_query.with_for_update()
     flash_items = list((await s.scalars(flash_query)).all())
+    from .product_lenses import selection, effective_price, tinting_allowed, price_references, attach_flash_rules
+    references=await price_references(s,product_ids)
+    await attach_flash_rules(s,flash_items)
     flash_taken: dict[str, int] = defaultdict(int)
     items: list[PricedItem] = []
     weight = 0
@@ -378,63 +365,31 @@ async def priced_cart(
             if skip_unavailable:
                 continue
             raise HTTPException(400, "Varian keranjang tidak tersedia; tambahkan ulang produk")
-        frame_price = base_price(product, variant)
-        flash_item = next((f for f in flash_items if f.product_id == product.id and
-            f.quota - f.sold - f.reserved - flash_taken[f.id] >= cart.quantity), None)
-        if flash_item:
-            frame_price = money(flash_item.flash_price)
-        item = PricedItem(cart=cart, product=product, variant=variant,
-                          frame_price=frame_price, flash_item=flash_item)
-        from .product_lenses import selection, effective_price, tinting_allowed
         configuration_error=None
-        try: choice = await selection(s, product, cart.lens_type_id, cart.lens_index_id, lock=lock)
+        try: choice = await selection(s, product, cart.lens_type_id, lock=lock)
         except HTTPException as exc:
             if not skip_unavailable: raise
             choice=None;configuration_error=str(exc.detail)
+        available=[f for f in flash_items if f.product_id==product.id and f.quota-f.sold-f.reserved-flash_taken[f.id]>=cart.quantity]
+        flash_item=min(available,key=lambda f:(effective_price(choice[0],f,references.get(product.id)),f.id)) if available and choice else None
+        item=PricedItem(cart=cart,product=product,variant=variant,frame_price=ZERO,flash_item=flash_item)
+        if cart.configuration_required:
+            if not skip_unavailable: raise HTTPException(409,"Pilihan lensa lama telah dihentikan. Perbarui pilihan produk sebelum checkout.")
+            configuration_error="Perbarui Jenis Lensa pada halaman produk"
         item.configuration_error=configuration_error
         if choice:
             price_row, kind = choice
-            if cart.lens_product_id: raise HTTPException(422, "Harga sudah termasuk lensa; perbarui pilihan produk")
-            item.frame_price = effective_price(price_row, flash_item, product)
+            item.lens_kind=kind
+            item.frame_price = effective_price(price_row, flash_item, references.get(product.id))
             item.lens_type_price = {"lens_type_id":kind.id, "lens_type_name":kind.name, "price":price_row.price, "discount_price":price_row.discount_price}
         item.tinting = tintings.get(cart.id)
-        if item.tinting and not await tinting_allowed(s,product,cart.lens_type_id,cart.lens_index_id):
+        if item.tinting and not await tinting_allowed(s,product,cart.lens_type_id):
             if not skip_unavailable: raise HTTPException(409, "Tinting tidak diaktifkan pada Jenis Lensa ini; perbarui pilihan produk")
             item.tinting["is_available"] = False
         if item.tinting and (not item.tinting['is_available'] or not tinting_eligible(product)):
             if not skip_unavailable:
                 raise HTTPException(409, 'Pilihan tinting tidak tersedia. Hapus atau pilih ulang warna tinting pada checkout.')
             item.tinting['is_available'] = False
-        if cart.lens_product_id:
-            lens = products.get(cart.lens_product_id)
-            lv = variants.get(cart.lens_variant_id)
-            if product.product_type != "frame" or lens is None or not lens.is_active or lens.product_type != "lens":
-                if skip_unavailable:
-                    continue
-                raise HTTPException(400, "Pasangan frame dan lensa tidak tersedia")
-            if cart.lens_variant_id is None:
-                candidates = sorted((v for v in variants.values() if v.product_id == lens.id and v.is_active),
-                                    key=lambda v: (v.sort_order, v.id))
-                lv = candidates[0] if candidates else None
-            if lv is None or not lv.is_active or lv.product_id != lens.id:
-                if skip_unavailable:
-                    continue
-                raise HTTPException(400, "Varian lensa tidak tersedia; tambahkan ulang paket")
-            item.lens_product, item.lens_variant = lens, lv
-            item.lens_price = base_price(lens, lv)
-        if cart.lens_index_id:
-            from .lenses import validate_index
-            try:
-                lens_index = await validate_index(s, product, cart.lens_index_id, lock=lock)
-            except HTTPException as exc:
-                if not skip_unavailable: raise
-                # Preserve an editable cart line after catalogue reclassification.
-                # Checkout still performs the strict validation above.
-                item.configuration_error=item.configuration_error or str(exc.detail)
-                lens_index=await s.get(m.LensIndex,cart.lens_index_id)
-            item.lens_index = lens_index
-            item.index_surcharge = ZERO if not lens_index or choice or product.product_type == 'package' else money(lens_index.additional_price)
-            item.lens_price += item.index_surcharge
         invalid_addon = False
         for addon in (a for a in addon_rows if a.cart_item_id == cart.id):
             ap, av = products.get(addon.product_id), variants.get(addon.variant_id)
@@ -444,15 +399,18 @@ async def priced_cart(
                     invalid_addon = True
                     break
                 raise HTTPException(409, 'Add On paket tidak tersedia. Tambahkan ulang paket.')
-            af = next((f for f in flash_items if f.product_id == ap.id and
-                f.quota - f.sold - f.reserved - flash_taken[f.id] >= cart.quantity), None)
-            item.addons.append({'product': ap, 'variant': av, 'price': money(af.flash_price) if af else base_price(ap, av), 'flash_item': af})
+            try:
+                offers=[f for f in flash_items if f.product_id==ap.id and f.quota-f.sold-f.reserved-flash_taken[f.id]>=cart.quantity]
+                candidates=[(await selection(s,ap,None,lock=lock,automatic=True,flash=f,reference=references.get(ap.id)),f) for f in offers]
+                selected,af=min(candidates,key=lambda pair:(effective_price(pair[0][0],pair[1],references.get(ap.id)),pair[1].id)) if candidates else (await selection(s,ap,None,lock=lock,automatic=True),None)
+            except HTTPException:
+                if not skip_unavailable:raise
+                invalid_addon=True;break
+            item.addons.append({'product':ap,'variant':av,'price':effective_price(selected[0],af,references.get(ap.id)),
+                'lens_type_id':selected[1].id,'lens_type_name':selected[1].name,'flash_item':af})
         if invalid_addon: continue
         demands[variant.id] += cart.quantity
         weight += product.weight_gram * cart.quantity
-        if item.lens_product and item.lens_variant:
-            demands[item.lens_variant.id] += cart.quantity
-            weight += item.lens_product.weight_gram * cart.quantity
         if flash_item:
             flash_taken[flash_item.id] += cart.quantity
         for addon in item.addons:
@@ -631,19 +589,12 @@ async def _save_order(s: AsyncSession, quote: CheckoutQuote, key: str | None, fi
         if item.tinting:
             from .tinting import snapshot as tinting_snapshot
             s.add(m.OrderItemTinting(order_item_id=row.id, details=tinting_snapshot(item.tinting)))
-        standalone_index = item.lens_index is not None and item.lens_product is None
-        primary_surcharge = item.index_surcharge if standalone_index else ZERO
-        components = [("primary", item.product, item.variant, item.frame_price + primary_surcharge, primary_surcharge)]
-        if item.lens_product and item.lens_variant:
-            components.append(("lens", item.lens_product, item.lens_variant,
-                               item.lens_price, item.index_surcharge))
+        components = [("primary", item.product, item.variant, item.frame_price, ZERO)]
         components.extend(('add_on', a['product'], a['variant'], a['price'], ZERO) for a in item.addons)
         for component_position, (kind, product, variant, price, surcharge) in enumerate(components):
             component = m.OrderItemComponent(
                 id=gen_id("ocp"), order_item_id=row.id, order_id=order.id,
                 component_type=kind, product_id=product.id, variant_id=variant.id,
-                lens_index_id=item.lens_index.id if item.lens_index and (kind == "lens" or (kind == 'primary' and standalone_index)) else None,
-                lens_index_name=item.lens_index.name if item.lens_index and (kind == "lens" or (kind == 'primary' and standalone_index)) else None,
                 product_name=product.name, sku=variant.sku, variant_label=variant_label(variant),
                 quantity=item.cart.quantity, unit_price=price, index_surcharge=surcharge,
                 subtotal=price * item.cart.quantity, sort_order=component_position,

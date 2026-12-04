@@ -17,7 +17,8 @@ def _routes(path):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for d in node.decorator_list:
                 if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and isinstance(d.func.value, ast.Name) and d.func.value.id == "router" and d.args:
-                    routes.append([d.func.attr.upper(), prefix + ast.literal_eval(d.args[0])])
+                    methods=next((ast.literal_eval(k.value) for k in d.keywords if k.arg=='methods'),[]) if d.func.attr=='api_route' else [d.func.attr]
+                    routes.extend([method.upper(),prefix+ast.literal_eval(d.args[0])] for method in methods)
     return sorted(routes)
 
 

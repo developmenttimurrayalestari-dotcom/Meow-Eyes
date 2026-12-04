@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { MapPin, Coins, Ticket, BellRing, ShoppingBag, Shield, Mail } from "lucide-react";
 import CustomerProfileForm from "../components/CustomerProfileForm";
+import ChangePasswordForm from "../components/ChangePasswordForm";
 import AccountBenefits from '../components/AccountBenefits';
 import { safeMeowsurementReturn } from "../lib/authReturn";
 
@@ -46,6 +47,7 @@ const ProfilePage = () => {
         </div>
       </div>
 
+      <ChangePasswordForm key={'password-' + user.user_id} hasPassword={user.has_password} />
       <AccountBenefits key={'benefits-' + user.user_id} />
       <CustomerProfileForm key={user.user_id} userId={user.user_id} onSaved={refreshMe} returnTo={returnTo} />
 

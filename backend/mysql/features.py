@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, case, and_
 
 from . import models as m
 from .api import products_dict, row_dict
@@ -76,14 +76,17 @@ def active_flash_product_ids(now=None):
 
 
 def effective_catalog_price(now=None):
-    """MySQL 5.7-compatible scalar subquery for current public price filters."""
-    active = (select(m.FlashSaleItem.flash_price).join(m.FlashSale).where(
-        m.FlashSaleItem.product_id == m.Product.id, *active_flash_conditions(now)
-    ).order_by(m.FlashSaleItem.flash_price, m.FlashSaleItem.id).limit(1)
-        .correlate(m.Product).scalar_subquery())
-    normal = select(func.min(m.ProductLensType.price)).join(m.Category, m.Category.id == m.ProductLensType.lens_type_id).where(m.ProductLensType.product_id == m.Product.id, m.ProductLensType.is_active.is_(True), m.Category.is_active.is_(True)).correlate(m.Product).scalar_subquery()
-    cheapest = select(func.min(func.coalesce(m.ProductLensType.discount_price,m.ProductLensType.price))).join(m.Category, m.Category.id == m.ProductLensType.lens_type_id).where(m.ProductLensType.product_id == m.Product.id,m.ProductLensType.is_active.is_(True),m.Category.is_active.is_(True)).correlate(m.Product).scalar_subquery()
-    return func.coalesce(active * normal / func.nullif(m.Product.price,0), active, cheapest, m.Product.discount_price, m.Product.price)
+    normal=select(func.min(m.ProductLensType.price)).join(m.Category,m.Category.id==m.ProductLensType.lens_type_id).where(m.ProductLensType.product_id==m.Product.id,m.ProductLensType.is_active.is_(True),m.Category.is_active.is_(True)).correlate(m.Product).scalar_subquery()
+    cheapest=select(func.min(func.coalesce(m.ProductLensType.discount_price,m.ProductLensType.price))).join(m.Category,m.Category.id==m.ProductLensType.lens_type_id).where(m.ProductLensType.product_id==m.Product.id,m.ProductLensType.is_active.is_(True),m.Category.is_active.is_(True)).correlate(m.Product).scalar_subquery()
+    rule=m.FlashSaleCategory
+    nominal=normal-rule.discount_value
+    promotion=case((rule.discount_type=='percent',normal*(100-rule.discount_value)/100),
+        (rule.discount_type=='nominal',case((nominal<0,0),else_=nominal)),
+        (rule.discount_type=='fixed_price',case((normal<rule.discount_value,normal),else_=rule.discount_value)),
+        else_=case((normal<m.FlashSaleItem.flash_price,normal),else_=m.FlashSaleItem.flash_price))
+    active=select(func.min(func.round(promotion,2))).select_from(m.FlashSaleItem).join(m.FlashSale).outerjoin(rule,and_(rule.flash_sale_id==m.FlashSaleItem.flash_sale_id,rule.category_id==m.FlashSaleItem.source_category_id)).where(m.FlashSaleItem.product_id==m.Product.id,*active_flash_conditions(now),normal.is_not(None)).correlate(m.Product).scalar_subquery()
+    return func.coalesce(active,cheapest)
+
 
 
 def new_arrival_conditions(now=None):
@@ -107,6 +110,9 @@ async def public_products(session, products) -> list[dict]:
     rows = (await session.execute(select(m.FlashSaleItem, m.FlashSale).join(m.FlashSale).where(
         m.FlashSaleItem.product_id.in_(ids), *active_flash_conditions(now)
     ).order_by(m.FlashSaleItem.flash_price, m.FlashSaleItem.id))).all()
+    from .product_lenses import attach_flash_rules,price_references,effective_price
+    await attach_flash_rules(session,[row[0] for row in rows])
+    references=await price_references(session,ids)
     chosen = {}
     for item, campaign in rows:
         chosen.setdefault(item.product_id, (item, campaign))
@@ -140,15 +146,15 @@ async def public_products(session, products) -> list[dict]:
         if prices:
             selected=min(prices,key=lambda row: row["price"] if current else (row["discount_price"] if row["discount_price"] is not None else row["price"]))
             item["price_is_from"]=True
-            item["legacy_price"]=float(product.price)
             item["price"],item["discount_price"]=selected["price"],selected["discount_price"]
             if current:
-                ratio=min(1,float(current[0].flash_price/product.price)) if product.price else 1
-                item["flash_sale_price"]=round(selected["price"]*ratio,2);item["discount_price"]=None
+                ratio=min(1,float(current[0].flash_price/references[product.id])) if references.get(product.id) else 1
+                item["discount_price"]=None
                 from .product_lenses import effective_price
                 from types import SimpleNamespace
                 for option in prices:
-                    option['flash_price']=float(effective_price(SimpleNamespace(price=Decimal(str(option['price']))),current[0],product))
+                    option['flash_price']=float(effective_price(SimpleNamespace(price=Decimal(str(option['price']))),current[0],references.get(product.id)))
+                item['flash_sale_price']=min(option['flash_price'] for option in prices)
         item["supports_try_on"] = product.product_type in TRY_ON_PRODUCT_TYPES and product.deleted_at is None and product.id in supported_ids
     return data
 
@@ -181,7 +187,7 @@ def _category_rules(payload: Any) -> list[dict]:
 
 def _category_price(product: m.Product, rule: dict) -> Decimal:
     # Flash Sale is exclusive: category discounts always start at the normal price.
-    base = money(product.price)
+    base = money(product._lens_price_reference)
     amount = money(rule["discount_value"])
     if rule["discount_type"] == "percent":
         result = base * (Decimal("100") - amount) / Decimal("100")
@@ -248,6 +254,11 @@ async def create_category_flash_sale(session, payload: dict) -> tuple[m.FlashSal
         raise HTTPException(422, "Flash Sale maksimum 5000 produk")
     products = (await session.scalars(select(m.Product).where(m.Product.id.in_(product_ids))
         .order_by(m.Product.id).with_for_update().execution_options(populate_existing=True))).all() if product_ids else []
+    from .product_lenses import price_references
+    references=await price_references(session,[p.id for p in products])
+    for p in products:
+        if p.id not in references:raise HTTPException(422,"Atur harga Jenis Lensa sebelum membuat Flash Sale")
+        p._lens_price_reference=references[p.id]
     by_id = {p.id: p for p in products}
     if any(pid not in by_id or not by_id[pid].is_active for pid in manual):
         raise HTTPException(422, "Produk Flash Sale tidak ditemukan atau nonaktif")
@@ -287,6 +298,10 @@ async def refresh_category_flash_sale(session, flash_id: str, *, reprice_existin
         raise HTTPException(409, "Flash Sale telah berakhir")
     existing = {item.product_id: item for item in (await session.scalars(select(m.FlashSaleItem).where(
         m.FlashSaleItem.flash_sale_id == flash_id).order_by(m.FlashSaleItem.id).with_for_update())).all()}
+    from .product_lenses import price_references
+    references=await price_references(session,[p.id for p in products])
+    products=[p for p in products if p.id in references]
+    for p in products:p._lens_price_reference=references[p.id]
     rules_by_id = {rule["category_id"]: rule for rule in rules}
     count = 0
     for product in products:

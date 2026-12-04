@@ -7,7 +7,7 @@ const mockViewer={getThicknessMetrics:jest.fn(()=>({valid:true,pair:{centerMinMm
 jest.mock('../lib/lensPreview/viewer',()=>({__esModule:true,default:function(){return mockViewer;}}));
 jest.mock('../lib/api',()=>({api:{get:jest.fn()},imageSrc:value=>value,apiError:(error,fallback)=>error.response?.data?.detail||fallback}));
 let host,root;
-const item={id:'cart-a',product:{name:'Frame A'},lens_index:{id:'index'}};
+const item={id:'cart-a',product:{name:'Frame A'},lens_type_id:'clear',lens_type:{code:'clear',frame_only:false}};
 const data={mode:'plano',index:1.67,frame:{a:52,b:38,dbl:18,actual_dimensions:true,points:[],contour_mode:'raster'},eyes:{R:{sph:0,cyl:0,axis:0},L:{sph:0,cyl:0,axis:0}},optical_centers:{R:{x:0,y:0},L:{x:0,y:0}},optical_profiles:{R:{},L:{}},appearance:{hex_color:'#FF0000',kind:'solid'},pd_source:'centered',notice:'Ilustrasi umum menggunakan resep 0.00 / plano.',sku_name:'Leinz Secret Lens'};
 const click=node=>act(async()=>node.click());
 beforeEach(()=>{jest.clearAllMocks();mockViewer.getThicknessMetrics.mockReturnValue({valid:true,pair:{centerMinMm:1.5,centerMaxMm:1.5,edgeMinMm:1.5,edgeMaxMm:3,maxMm:3}});api.get.mockResolvedValue({data});host=document.createElement('div');document.body.appendChild(host);root=createRoot(host);});

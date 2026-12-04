@@ -101,11 +101,11 @@ def strings(values: Any, *, limit: int = 500, max_length: int | None = None,
 PRODUCT_FIELDS = frozenset({
     "sale_role",
     "name", "slug", "sku", "description", "spec", "product_type", "primary_category_id",
-    "brand_id", "price", "discount_price", "flash_sale_price", "weight_gram", "dimension",
+    "brand_id", "weight_gram", "dimension",
     "main_image", "min_stock_alert", "is_active", "seo_title", "seo_description",
     "is_new_arrival", "new_arrival_until", "sold_count_adjustment",
 })
-VARIANT_FIELDS = frozenset({"color", "color_hex", "lens_type", "sku", "price_override", "is_active"})
+VARIANT_FIELDS = frozenset({"color", "color_hex", "lens_type", "sku", "is_active"})
 
 
 async def write_product(session: AsyncSession, payload: dict[str, Any], *,
@@ -119,7 +119,7 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
     """
     creating = product is None
     if product is None:
-        product = m.Product(id=m.new_id(), **safe_values(
+        product = m.Product(id=m.new_id(), price=0, **safe_values(
             m.Product, {k: v for k, v in payload.items() if k in PRODUCT_FIELDS}))
         session.add(product)
     else:
@@ -127,10 +127,9 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
         if product.deleted_at is not None:
             raise HTTPException(409, "Produk sudah dihapus dan tidak dapat diedit kembali")
         apply_fields(product, payload, PRODUCT_FIELDS)
-    for field in ("price", "discount_price", "flash_sale_price"):
-        value = getattr(product, field)
-        if value is not None and value < 0:
-            raise HTTPException(422, f"{field} tidak boleh negatif")
+    # Compatibility columns remain empty; prices are owned exclusively by
+    # ProductLensType. They cannot act as a purchase fallback.
+    product.price,product.discount_price,product.flash_sale_price=0,None,None
     for field in ("weight_gram", "min_stock_alert", "sold_count_adjustment"):
         value = getattr(product, field)
         if value is not None and value < 0:
@@ -193,6 +192,7 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
             before_stock = variant.stock or 0
             apply_fields(variant, raw, VARIANT_FIELDS)
             variant.size = None  # Product variants no longer have a size dimension.
+            variant.price_override=None
             if "stock" in raw:
                 try:
                     stock = int(raw["stock"])
@@ -219,9 +219,11 @@ async def write_product(session: AsyncSession, payload: dict[str, Any], *,
         for variant in existing:
             if variant.id not in seen_ids:
                 variant.is_active = False
+    from .product_lenses import replace_prices, price_references
     if payload.get("lens_type_prices") is not None:
-        from .product_lenses import replace_prices
         await replace_prices(session, product, payload["lens_type_prices"])
+    if product.is_active and product.id not in await price_references(session,[product.id]):
+        raise HTTPException(422,'Produk aktif wajib memiliki minimal satu harga per Jenis Lensa yang aktif.')
     await session.flush()
     return product
 

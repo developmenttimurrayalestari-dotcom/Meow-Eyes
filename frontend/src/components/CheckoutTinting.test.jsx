@@ -28,6 +28,8 @@ test('loads color cards on demand and saves one choice per line, including a qua
   expect(dialog().textContent).toContain('Frame A');
   expect(host.contains(dialog())).toBe(false);
   expect(dialog().querySelectorAll('input[type=radio]')).toHaveLength(3);
+  expect(dialog().textContent).not.toContain('Rp');
+  expect(dialog().textContent).not.toContain('Biaya');
   api.patch.mockResolvedValue({data:{cart_item:{...first,tinting:colors[0],tinting_price:60000}}});
   await click(dialog().querySelector('input[type=radio]'));
   expect(dialog()).toBeNull();
@@ -35,6 +37,7 @@ test('loads color cards on demand and saves one choice per line, including a qua
   expect(changed).toHaveBeenCalledWith('tinting:a',true);
   expect(changed).toHaveBeenLastCalledWith('tinting:a',false);
   expect(host.querySelector('[data-testid=tinting-a]').textContent).toContain('04S');
+  expect(host.querySelector('[data-testid=tinting-details]').textContent).not.toContain('Rp');
   expect(host.querySelector('[data-testid=tinting-b] [data-testid=tinting-details]')).toBeNull();
   await click(host.querySelector('[data-testid=choose-tinting-b]'));
   expect(api.get).toHaveBeenCalledTimes(1);

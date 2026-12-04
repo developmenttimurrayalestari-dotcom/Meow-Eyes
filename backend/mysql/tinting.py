@@ -1,18 +1,30 @@
-"""Tinting master configuration, server pricing and immutable order snapshots."""
+"""Tinting color identification and immutable order color snapshots."""
 from copy import deepcopy
 import json
 from pathlib import Path
 from typing import Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from . import models as m
 from .content_collections import ContentCollection
 
 KEY = 'catalog.tinting'
 DEFAULTS = json.loads((Path(__file__).resolve().parents[1] / 'data/tinting-catalog.json').read_text(encoding='utf-8'))['items']
-STORE = ContentCollection(KEY, DEFAULTS, 'Warna tinting', 300, unique_fields=('code',))
+
+
+class TintingCollection(ContentCollection):
+    def value(self, row):
+        value = super().value(row)
+        # Old settings can still contain a fee; neither APIs nor later CRUD
+        # writes should expose or carry it into the identification-only catalog.
+        for item in value['items']:
+            item.pop('additional_price', None)
+        return value
+
+
+STORE = TintingCollection(KEY, DEFAULTS, 'Warna tinting', 300, unique_fields=('code',))
 PRODUCT_TYPES = {'frame', 'lens', 'package'}
 
 
@@ -26,7 +38,6 @@ class TintingInput(BaseModel):
     hex_color: str | None = None
     mid_hex_color: str | None = None
     bottom_hex_color: str | None = None
-    additional_price: StrictInt = Field(ge=0, le=1_000_000_000)
     is_active: bool = True
     requires_sample: bool = False
     source_note: str = Field(default='', max_length=2000)
@@ -51,7 +62,7 @@ class TintingInput(BaseModel):
         if self.is_active and (not self.hex_color or self.kind == 'gradient' and not self.bottom_hex_color):
             raise ValueError('Lengkapi warna HEX sebelum mengaktifkan tinting')
         if self.is_active and self.requires_sample:
-            raise ValueError('Warna yang memerlukan sampel fisik belum dapat dijual melalui checkout')
+            raise ValueError('Warna yang memerlukan sampel fisik belum dapat dipilih pelanggan')
         return self
 
 
@@ -72,7 +83,7 @@ def eligible(product):
 def snapshot(item):
     return {key: deepcopy(item.get(key)) for key in (
         'id', 'code', 'name', 'kind', 'group', 'hex_color', 'mid_hex_color',
-        'bottom_hex_color', 'additional_price')}
+        'bottom_hex_color')}
 
 
 async def cart_tintings(session, carts, *, lock=False):
@@ -86,5 +97,5 @@ async def cart_tintings(session, carts, *, lock=False):
         available = bool(color and color['is_active'] and not color['requires_sample'] and color['hex_color'])
         # Keep a removed/disabled choice visible in the cart so it can be
         # replaced or removed, but reject it at strict checkout validation.
-        result[row.cart_item_id] = {**(snapshot(color) if color else row.details), 'is_available':available}
+        result[row.cart_item_id] = {**snapshot(color if color else row.details), 'is_available':available}
     return result

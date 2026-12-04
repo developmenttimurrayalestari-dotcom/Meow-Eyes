@@ -106,7 +106,8 @@ async def products_dict(session: AsyncSession, products: Iterable[m.Product],
         variants = variants.where(m.ProductVariant.is_active.is_(True))
     for variant in (await session.scalars(variants.order_by(
             m.ProductVariant.product_id, m.ProductVariant.sort_order, m.ProductVariant.id))).all():
-        result[variant.product_id]["variants"].append(row_dict(variant))
+        value=row_dict(variant);value.pop('price_override',None)
+        result[variant.product_id]["variants"].append(value)
     children = [
         (m.ProductImage, "gallery", "image_url", m.ProductImage.sort_order),
         (m.ProductCategory, "category_ids", "category_id", m.ProductCategory.category_id),
@@ -119,7 +120,16 @@ async def products_dict(session: AsyncSession, products: Iterable[m.Product],
             result[child.product_id][key].append(getattr(child, attr))
     from .product_lenses import prices_payload
     pricing = await prices_payload(session, ids, private=include_inactive_variants)
-    for pid in ids: result[pid]["lens_type_prices"] = pricing[pid]
+    from .product_lenses import options_payload
+    options,required=await options_payload(session,products)
+    for pid in ids:
+        result[pid]["lens_type_prices"] = pricing[pid]
+        result[pid]["lens_type_options"] = options[pid]
+        result[pid]["lens_type_selection_required"] = required[pid]
+        active=[row for row in pricing[pid] if row['is_active']]
+        selected=min(active,key=lambda row:(row['discount_price'] if row['discount_price'] is not None else row['price'],row['lens_type_id'])) if active else None
+        result[pid].update(price=selected['price'] if selected else None,discount_price=selected['discount_price'] if selected else None,
+            price_is_from=len(active)>1,price_source='lens_type',has_active_price=bool(selected),default_lens_type_id=selected['lens_type_id'] if selected else None)
     return [result[p.id] for p in products]
 
 
@@ -149,7 +159,8 @@ async def order_dict(session: AsyncSession, order: m.Order, *, private_lenses=Fa
         by_id[component.order_item_id]["components"].append(value)
     if by_id:
         for tinting in (await session.scalars(select(m.OrderItemTinting).where(m.OrderItemTinting.order_item_id.in_(by_id)))).all():
-            by_id[tinting.order_item_id]['tinting'] = tinting.details
+            from .tinting import snapshot as tinting_snapshot
+            by_id[tinting.order_item_id]['tinting'] = tinting_snapshot(tinting.details)
     if by_id:
         for price in (await session.scalars(select(m.OrderItemLensPrice).where(m.OrderItemLensPrice.order_item_id.in_(by_id)))).all():
             by_id[price.order_item_id]["lens_type_price"] = row_dict(price)

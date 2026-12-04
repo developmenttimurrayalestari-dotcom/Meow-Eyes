@@ -143,7 +143,7 @@ test('editing the same address clears the old quote and fetches new shipping opt
 test('checkout displays saved lenses, tinting and prescriptions per row without configuration forms',async()=>{
   const previous=api.get.getMockImplementation();
   api.get.mockImplementation(url=>url==='/cart'?Promise.resolve({data:{items:[
-    {id:'cart-owned',quantity:2,product:{name:'Frame A',product_type:'frame',slug:'frame-a'},frame_price:100000,lens_price:60000,tinting_price:60000,unit_price:220000,subtotal:440000,
+    {id:'cart-owned',quantity:2,product:{name:'Frame A',product_type:'frame',slug:'frame-a'},frame_price:100000,lens_price:60000,unit_price:160000,subtotal:320000,
      lens_index:{id:'clear161',index_value:'1.61',name:'Internal Lens Name'},prescription:{notes:'Resep A',attachment_upload_id:'private-photo'},tinting:{id:'black',code:'04S',name:'Black',kind:'solid',hex_color:'#000000',additional_price:60000}},
     {id:'second',quantity:1,product:{name:'Paket B',product_type:'package',slug:'paket-b'},unit_price:200000,subtotal:200000,prescription:{notes:'Resep B'}},
   ]}}):previous(url));
@@ -154,5 +154,7 @@ test('checkout displays saved lenses, tinting and prescriptions per row without 
   expect(section.querySelectorAll('[data-testid=prescription-details]')).toHaveLength(2);
   expect(host.querySelector('input[type=file]')).toBeNull();expect(host.querySelector('textarea')).toBeNull();
   expect(host.querySelector('[data-testid=checkout-prescriptions]')).toBeNull();expect(host.querySelector('[data-testid=checkout-tinting]')).toBeNull();
+  expect(section.querySelector('[data-testid=tinting-details]').textContent).not.toContain('Rp');
+  expect(host.querySelector('[data-testid=checkout-tinting-subtotal]')).toBeNull();
   expect(section.querySelector('a[href="/products/frame-a?cart_item_id=cart-owned"]')).not.toBeNull();
 });

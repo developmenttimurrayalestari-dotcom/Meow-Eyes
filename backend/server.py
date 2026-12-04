@@ -26,7 +26,7 @@ from routes_features import router as features_router  # noqa: E402
 from routes_integrations import router as integrations_router  # noqa: E402
 from routes_meowsurement import router as meowsurement_router  # noqa: E402
 from routes_tinting import router as tinting_router  # noqa: E402
-from routes_lens_products import router as lens_products_router  # noqa: E402
+from routes_lens_products import router as retired_lens_router  # noqa: E402
 from routes_lens_preview import router as lens_preview_router  # noqa: E402
 from scheduler import start_scheduler, stop_scheduler, scheduler  # noqa: E402
 from auth import current_admin  # noqa: E402
@@ -150,7 +150,7 @@ api_router.include_router(features_router)
 api_router.include_router(integrations_router)
 api_router.include_router(meowsurement_router)
 api_router.include_router(tinting_router)
-api_router.include_router(lens_products_router)
+api_router.include_router(retired_lens_router)
 api_router.include_router(lens_preview_router)
 
 app.include_router(api_router)

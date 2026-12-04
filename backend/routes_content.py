@@ -12,7 +12,6 @@ from mysql.api import product_dict, products_dict, row_dict
 from mysql.base import utcnow
 from mysql.catalog import (article_dict, articles_dict, banner_dict, contact_dict,
                            knowledge_dict, knowledges_dict, safe_values, slugify, validate_payload)
-from mysql.commerce import base_price
 from mysql.features import active_flash_conditions
 
 router = APIRouter(tags=["content"])
@@ -98,103 +97,22 @@ async def get_knowledge(slug: str):
             .order_by(m.ProductKnowledgeProduct.sort_order, m.Product.id).limit(8))).all()
         fields = ("id", "name", "slug", "main_image", "price", "discount_price")
         return {"knowledge": data,
-                "related_products": [{k: row_dict(p)[k] for k in fields} for p in products]}
+                "related_products": [{k: p[k] for k in fields} for p in await products_dict(s,products)]}
 
 
 @router.get("/lens/indexes")
 async def list_lens_indexes():
-    from mysql.lenses import indexes_payload
-    async with read_session() as s:
-        rows = (await s.scalars(select(m.LensIndex).where(m.LensIndex.is_active.is_(True))
-            .order_by(m.LensIndex.sort_order, m.LensIndex.id))).all()
-        return {"items": await indexes_payload(s, rows)}
+    raise HTTPException(410,"Master lensa lama sudah dihentikan. Pilih Jenis Lensa pada halaman produk.")
 
 
 @router.get("/lens/options-for-frame/{frame_product_id}")
 async def lens_options_for_frame(frame_product_id: str):
-    from mysql.lenses import indexes_payload
-    async with read_session() as s:
-        frame = await s.scalar(select(m.Product.id).where(m.Product.id == frame_product_id,
-            m.Product.product_type == "frame", m.Product.is_active.is_(True)))
-        if frame is None:
-            raise HTTPException(404, "Frame tidak ditemukan")
-        lenses = (await s.scalars(select(m.Product).where(m.Product.product_type == "lens",
-            m.Product.is_active.is_(True)).order_by(m.Product.price, m.Product.id).limit(20))).all()
-        indexes = (await s.scalars(select(m.LensIndex).where(m.LensIndex.is_active.is_(True))
-            .order_by(m.LensIndex.sort_order, m.LensIndex.id).limit(20))).all()
-        lens_products=await products_dict(s,lenses)
-        for lens in lens_products:lens['name']='Lensa'
-        return {"lens_products":lens_products,"lens_indexes":await indexes_payload(s,indexes)}
+    raise HTTPException(410,"Master lensa lama sudah dihentikan. Pilih Jenis Lensa pada halaman produk.")
 
 
 @router.get("/lens/recommended-bundle/{frame_product_id}")
 async def recommended_bundle(frame_product_id: str, variant_id: Optional[str] = None):
-    async with read_session() as s:
-        frame = await s.scalar(select(m.Product).where(m.Product.id == frame_product_id,
-            m.Product.product_type == "frame", m.Product.is_active.is_(True)))
-        if frame is None:
-            raise HTTPException(404, "Frame tidak ditemukan")
-        variants = (await s.scalars(select(m.ProductVariant).where(
-            m.ProductVariant.product_id == frame.id, m.ProductVariant.is_active.is_(True)
-        ).order_by(m.ProductVariant.sort_order, m.ProductVariant.id))).all()
-        frame_variant = next((v for v in variants if v.id == variant_id), None) if variant_id else (variants[0] if variants else None)
-        if variant_id and frame_variant is None:
-            raise HTTPException(404, "Varian frame tidak tersedia")
-        if frame_variant is None:
-            return {"frame": {"id": frame.id, "name": frame.name,
-                              "price": float(frame.discount_price if frame.discount_price is not None else frame.price),
-                              "variant_id": None, "available_stock": 0}, "picks": []}
-        flash_item = await s.scalar(select(m.FlashSaleItem).join(m.FlashSale).where(
-            m.FlashSaleItem.product_id == frame.id, *active_flash_conditions()
-        ).order_by(m.FlashSaleItem.flash_price, m.FlashSaleItem.id).limit(1))
-        # A curated bundle adds exactly one frame. Flash pricing is product-wide
-        # and requires one available quota, exactly as priced_cart() does.
-        frame_price = flash_item.flash_price if flash_item is not None else base_price(frame, frame_variant)
-        frame_stock = max(0, frame_variant.stock - frame_variant.reserved)
-        frame_data = {"id": frame.id, "name": frame.name, "price": float(frame_price),
-                      "variant_id": frame_variant.id, "available_stock": frame_stock}
-        lenses = (await s.scalars(select(m.Product).where(m.Product.product_type == "lens",
-            m.Product.is_active.is_(True)).order_by(m.Product.price, m.Product.id).limit(20))).all()
-        lens_variants = {}
-        if lenses:
-            for variant in (await s.scalars(select(m.ProductVariant).where(
-                m.ProductVariant.product_id.in_([lens.id for lens in lenses]), m.ProductVariant.is_active.is_(True)
-            ).order_by(m.ProductVariant.product_id, m.ProductVariant.sort_order, m.ProductVariant.id))).all():
-                # The same deterministic default used by resolve_variant(...,
-                # lens=True). The exact SKU is returned and posted by the UI.
-                lens_variants.setdefault(variant.product_id, variant)
-        lenses = [lens for lens in lenses if lens.id in lens_variants]
-        indexes = (await s.scalars(select(m.LensIndex).where(m.LensIndex.is_active.is_(True))
-            .order_by(m.LensIndex.additional_price, m.LensIndex.id).limit(20))).all()
-        if not lenses or not indexes:
-            return {"frame": frame_data, "picks": []}
-        lenses.sort(key=lambda lens: (base_price(lens, lens_variants[lens.id]), lens.id))
-        def pick(tier, label, tagline, lens, index):
-            lens_variant = lens_variants[lens.id]
-            # Commerce applies lens-component pricing plus the selected index;
-            # a standalone lens flash sale is not applied to a bundle component.
-            lens_price = base_price(lens, lens_variant)
-            total = frame_price + lens_price + index.additional_price
-            original = (frame_variant.price_override if frame_variant.price_override is not None else frame.price)
-            original += (lens_variant.price_override if lens_variant.price_override is not None else lens.price)
-            original += index.additional_price
-            available_stock = min(frame_stock, max(0, lens_variant.stock - lens_variant.reserved))
-            return {"tier": tier, "label": label, "tagline": tagline,
-                "frame_variant_id": frame_variant.id, "lens_variant_id": lens_variant.id,
-                "lens_product_id": lens.id, "lens_product_name": 'Lensa',
-                "lens_product_image": lens.main_image, "lens_index_id": index.id,
-                "lens_index_name": f'Indeks {index.index_value}', "lens_index_description": None,
-                "frame_price": float(frame_price), "lens_price": float(lens_price),
-                "lens_index_price": float(index.additional_price), "bundle_total": float(total),
-                "available_stock": available_stock, "available": available_stock >= 1,
-                "original_total": float(original), "savings": float(max(Decimal("0"), original - total))}
-        picks = [
-            pick("basic", "Paket Hemat", "Lensa dasar untuk pemakaian harian", lenses[0], indexes[0]),
-            pick("popular", "Paket Populer", "Pilihan paling laris — perlindungan blue cut untuk mata layar",
-                 lenses[len(lenses) // 2], indexes[min(1, len(indexes) - 1)]),
-            pick("premium", "Paket Premium", "Lensa premium + index tipis untuk tampilan estetis", lenses[-1], indexes[-1]),
-        ]
-        return {"frame": frame_data, "picks": picks}
+    raise HTTPException(410,"Master lensa lama sudah dihentikan. Pilih Jenis Lensa pada halaman produk.")
 
 
 @router.get("/faqs")

@@ -11,7 +11,7 @@ jest.mock('../../components/RichTextEditor', () => ({ value, onChange, testId })
 jest.mock('./FrameSpecificationEditor', () => () => null);
 
 let root,host,products;
-const makeProduct = (id,is_active=true) => ({id,name:`Frame ${id}`,sku:id,product_type:'frame',price:100,is_active,main_image:'/frame.png',variants:[]});
+const makeProduct = (id,is_active=true) => ({id,name:`Frame ${id}`,sku:id,product_type:'frame',price:100,lens_type_prices:[{lens_type_id:'clear',price:100,is_active:true}],is_active,main_image:'/frame.png',variants:[]});
 const click = async node => act(async()=>node.click());
 const mount = async()=>act(async()=>root.render(<AdminProducts />));
 
@@ -27,6 +27,16 @@ test('editing a lens price submits only writable matrix fields and retains indep
   const body=api.put.mock.calls[0][1];
   expect(body.lens_type_prices).toEqual([{lens_type_id:'clear',price:'6000',discount_price:4000,is_active:true}]);
   expect(body.category_ids).toContain('clear');
+  expect(body).not.toHaveProperty('price');expect(body).not.toHaveProperty('discount_price');
+  expect(form.querySelector('[data-testid=pf-price]')).toBeNull();expect(form.querySelector('[data-testid=pf-disc]')).toBeNull();
+});
+
+test('an active new product cannot be saved without a lens-owned price',async()=>{
+  await mount();await click(host.querySelector('[data-testid=new-product-btn]'));
+  await typeInput(host.querySelector('[data-testid=pf-name]'),'Unpriced frame');
+  await typeInput(host.querySelector('[data-testid=pf-desc]'),'Description');
+  await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(api.post).not.toHaveBeenCalled();expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('harga per Jenis Lensa'));
 });
 const typeInput=async(node,value)=>act(async()=>{
   Object.getOwnPropertyDescriptor(node instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(node,value);
@@ -41,7 +51,7 @@ beforeEach(()=>{
       const filtered=products.filter(product=>product.name.toLowerCase().includes(q.toLowerCase()));
       return Promise.resolve({data:{products:filtered.slice((page-1)*limit,page*limit),total:filtered.length}});
     }
-    return Promise.resolve({data:{categories:[],brands:[]}});
+    return Promise.resolve({data:{categories:[{id:'clear',group_type:'lens_type',code:'clear',name:'Clear',is_active:true}],brands:[]}});
   });
   api.post.mockImplementation((url,{action,product_ids})=>{
     products=action==='delete'?products.filter(product=>!product_ids.includes(product.id)):products.map(product=>product_ids.includes(product.id)?{...product,is_active:false}:product);
@@ -76,6 +86,8 @@ test('create includes a nonnegative sales adjustment and shows the customer tota
   await typeInput(host.querySelector('[data-testid=pf-desc]'),'Description');
   await typeInput(input,'100');
   expect(host.querySelector('[data-testid=pf-sold-total]').textContent).toContain('Ditampilkan ke pelanggan: 100');
+  await click([...host.querySelectorAll('fieldset')].find(node=>node.querySelector('legend')?.textContent==='Harga Produk per Jenis Lensa').querySelector('input[type=checkbox]'));
+  await typeInput([...host.querySelectorAll('input')].find(input=>input.labels?.[0]?.textContent.includes('Harga normal Clear')),'100');
   api.post.mockResolvedValue({data:{ok:true}});
   await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   expect(api.post).toHaveBeenCalledWith('/admin/products',expect.objectContaining({sold_count_adjustment:100}));
@@ -122,6 +134,8 @@ test('new variants do not contain sizes and legacy sizes are removed from edited
   await click(host.querySelector('[data-testid=new-product-btn]'));
   await typeInput(host.querySelector('[data-testid=pf-name]'),'New frame');await typeInput(host.querySelector('[data-testid=pf-desc]'),'Description');
   await click(host.querySelector('[data-testid=pf-add-variant]'));
+  await click([...host.querySelectorAll('fieldset')].find(node=>node.querySelector('legend')?.textContent==='Harga Produk per Jenis Lensa').querySelector('input[type=checkbox]'));
+  await typeInput([...host.querySelectorAll('input')].find(input=>input.labels?.[0]?.textContent.includes('Harga normal Clear')),'100');
   api.post.mockResolvedValue({data:{ok:true}});
   await act(async()=>host.querySelector('[data-testid=product-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   const variants=api.post.mock.calls.find(([url])=>url==='/admin/products')[1].variants;

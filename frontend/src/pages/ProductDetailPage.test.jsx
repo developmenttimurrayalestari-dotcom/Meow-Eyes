@@ -13,7 +13,7 @@ jest.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: { user_id:
 jest.mock("../components/VirtualTryOn", () => ({productId}) => <div data-testid="product-try-on" data-product-id={productId} />);
 
 let host, root, resolveFirst, resolveSecond;
-const product = { id: "frame", slug: "frame", name: "Frame", price: 100, product_type: "frame", variants: [
+const product = { id: "frame", slug: "frame", name: "Frame", price: 100, product_type: "frame", lens_type_options:[{lens_type_id:'t1',code:'clear',name:'Clear',enable_tinting:true},{lens_type_id:'t2',code:'uv420',name:'UV420',enable_tinting:false},{lens_type_id:'plain',code:'frame-only',name:'Frame Only',frame_only:true}], variants: [
   { id: "v1", sku: "SILVER", color: "Silver", stock: 10, reserved: 0, price_override: null },
   { id: "v2", sku: "BLACK", color: "Black", stock: 10, reserved: 0, price_override: 200 },
 ] };
@@ -27,22 +27,22 @@ test('bundle prices change with type, include the index and Frame Only does not 
     {lens_type_id:'plain',code:'frame-only',name:'Frame Only',price:2500,discount_price:null,is_active:true,frame_only:true}];
   const fallback=api.get.getMockImplementation();
   api.get.mockImplementation((url,config)=>{
-    if(url==='/products/frame')return Promise.resolve({data:{product:{...product,product_type:'package',lens_type_prices:prices},breadcrumb:[],reviews:[],related:[]}});
+    if(url==='/products/frame')return Promise.resolve({data:{product:{...product,product_type:'package',lens_type_options:prices,lens_type_prices:prices},breadcrumb:[],reviews:[],related:[]}});
     if(url.endsWith('/optical-options'))return fallback(url,config).then(response=>({data:{...response.data,lens_type_prices:prices}}));
     return fallback(url,config);
   });
   await mount();
-  const select=async(value)=>act(async()=>{const input=host.querySelector('[data-testid=product-lens-type]');input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));});
+  const select=async(value)=>click(host.querySelector(`[data-testid=product-lens-type-${value}]`));
   await select('clear');
   expect(host.querySelector('[data-testid=pd-price]').textContent).toBe('Rp 4000');
-  expect(host.querySelector('[data-testid=product-lens-index]').textContent).toContain('Termasuk harga produk');
+  expect(host.querySelector('[data-testid=product-lens-index]')).toBeNull();
   expect(host.querySelector('[data-testid=choose-tinting-frame]')).toBeNull();
   await select('frame-only');
   expect(host.querySelector('[data-testid=pd-price]').textContent).toBe('Rp 2500');
   expect(host.querySelector('[data-testid=product-lens-index]')).toBeNull();
-  expect(host.querySelector('[data-testid=product-lens-type]')).not.toBeNull();
+  expect(host.querySelector('[data-testid=product-lens-type-choices]')).not.toBeNull();
   await click(host.querySelector('[data-testid=add-to-cart-btn]'));await click(host.querySelector('[data-testid=addon-skip]'));
-  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_type_id:'plain',lens_index_id:null,tinting_id:null}));
+  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_type_id:'plain',tinting_id:null}));
 });
 beforeEach(() => {
   jest.clearAllMocks();
@@ -168,21 +168,17 @@ test("Meowsurement entry carries selected product and variant and shows its actu
   expect(host.querySelector('[data-testid="product-frame-spec-a"]').textContent).toBe("56 mm");
 });
 
-test('lens type filters indices and the chosen combination is saved after the purchase buttons',async()=>{
+test('lens types are chips below variants and outside the prescription panel without master requests',async()=>{
   await mount();
-  const panel=host.querySelector('[data-testid=product-optical-options]');
-  expect(host.querySelector('[data-testid=add-to-cart-btn]').compareDocumentPosition(panel)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const type=host.querySelector('[data-testid=product-lens-type]');
-  await act(async()=>{type.value='clear';type.dispatchEvent(new Event('change',{bubbles:true}));});
-  const index=host.querySelector('[data-testid=product-lens-index]');
-  expect(index.options.length).toBe(3);expect(index.textContent).toContain('Rp 90000');expect(index.textContent).not.toContain('UV420');
-  expect(host.querySelector('[data-testid=add-to-cart-btn]').disabled).toBe(true);
-  await act(async()=>{index.value='clear167';index.dispatchEvent(new Event('change',{bubbles:true}));});
+  const variants=host.querySelector('[data-testid=variant-list]'),choices=host.querySelector('[data-testid=product-lens-type-choices]'),panel=host.querySelector('[data-testid=product-optical-options]');
+  expect(variants.compareDocumentPosition(choices)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(choices.compareDocumentPosition(host.querySelector('[data-testid=qty-display]'))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(panel.querySelector('select')).toBeNull();
+  await click(host.querySelector('[data-testid=product-lens-type-uv420]'));
   await click(host.querySelector('[data-testid=add-to-cart-btn]'));await click(host.querySelector('[data-testid=addon-skip]'));
-  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_index_id:'clear167',product_id:'frame',variant_id:'v1'}));
-  await act(async()=>{type.value='uv420';type.dispatchEvent(new Event('change',{bubbles:true}));});
-  expect(host.querySelector('[data-testid=product-lens-index]').value).toBe('');
-  expect(host.querySelector('[data-testid=product-lens-index]').options.length).toBe(2);
+  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_type_id:'t2'}));
+  expect(api.post.mock.calls[0][1]).not.toHaveProperty('lens_index_id');
+  expect(api.get.mock.calls.some(([url])=>url.includes('optical-options')||url.includes('lens-products'))).toBe(false);
 });
 
 test('tinting and notes stay in the product draft until one cart request saves them together',async()=>{
@@ -190,8 +186,7 @@ test('tinting and notes stay in the product draft until one cart request saves t
   const color={id:'black',code:'04S',name:'Black',kind:'solid',group:'fashion',hex_color:'#000000',additional_price:60000};
   api.get.mockImplementation((url,config)=>url==='/tinting'?Promise.resolve({data:{items:[color]}}):fallback(url,config));
   await mount();
-  await act(async()=>{const type=host.querySelector('[data-testid=product-lens-type]');type.value='clear';type.dispatchEvent(new Event('change',{bubbles:true}));});
-  await act(async()=>{const index=host.querySelector('[data-testid=product-lens-index]');index.value='clear161';index.dispatchEvent(new Event('change',{bubbles:true}));});
+  await click(host.querySelector('[data-testid=product-lens-type-clear]'));
   await click(host.querySelector('[data-testid=choose-tinting-frame]'));
   expect(document.querySelector('[role=dialog]').textContent).toContain('Black');
   await click(document.querySelector('[role=dialog] input[type=radio]'));
@@ -206,14 +201,13 @@ test('tinting and notes stay in the product draft until one cart request saves t
 
 test('editing from checkout updates the owned row instead of adding a duplicate product',async()=>{
   const fallback=api.get.getMockImplementation();
-  api.get.mockImplementation((url,config)=>url==='/cart'?Promise.resolve({data:{items:[{id:'owned',product:{...product},variant_id:'v2',quantity:2,lens_index:{id:'clear161'},prescription:{notes:'Saved notes'}}]}}):fallback(url,config));
+  api.get.mockImplementation((url,config)=>url==='/cart'?Promise.resolve({data:{items:[{id:'owned',product:{...product},variant_id:'v2',quantity:2,lens_type_id:'t1',prescription:{notes:'Saved notes'}}]}}):fallback(url,config));
   api.patch.mockResolvedValue({data:{cart_item:{id:'owned'}}});
   await mount({pathname:'/products/frame',search:'?cart_item_id=owned',state:{checkout_item_ids:['owned','another']}});
   expect(host.querySelector('textarea').value).toBe('Saved notes');
-  const index=host.querySelector('[data-testid=product-lens-index]');
-  await act(async()=>{index.value='clear167';index.dispatchEvent(new Event('change',{bubbles:true}));});
+  await click(host.querySelector('[data-testid=product-lens-type-uv420]'));
   await click(host.querySelector('[data-testid=add-to-cart-btn]'));
-  expect(api.patch).toHaveBeenCalledWith('/cart/owned/configuration',expect.objectContaining({variant_id:'v2',quantity:2,lens_index_id:'clear167',replace_lens_product:true}));
+  expect(api.patch).toHaveBeenCalledWith('/cart/owned/configuration',expect.objectContaining({variant_id:'v2',quantity:2,lens_type_id:'t2'}));
   expect(api.post).not.toHaveBeenCalled();expect(mockNavigate).toHaveBeenCalledWith('/checkout',{state:{selected_item_ids:['owned','another']}});
 });
 
@@ -221,11 +215,7 @@ const usePackageProduct=()=>{
   const fallback=api.get.getMockImplementation();
   api.get.mockImplementation((url,config)=>url==='/products/frame'?Promise.resolve({data:{product:{...product,product_type:'package'},breadcrumb:[],reviews:[],related:[]}}):fallback(url,config));
 };
-const chooseLens=async(indexId='clear161')=>{
-  const type=host.querySelector('[data-testid=product-lens-type]');
-  await act(async()=>{type.value='clear';type.dispatchEvent(new Event('change',{bubbles:true}));});
-  if(indexId){const index=host.querySelector('[data-testid=product-lens-index]');await act(async()=>{index.value=indexId;index.dispatchEvent(new Event('change',{bubbles:true}));});}
-};
+const chooseLens=async()=>click(host.querySelector('[data-testid=product-lens-type-clear]'));
 const enterNotes=async(value)=>act(async()=>{
   const notes=host.querySelector('textarea');
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(notes,value);
@@ -234,16 +224,16 @@ const enterNotes=async(value)=>act(async()=>{
 
 test.each(['add-to-cart-btn','buy-now-btn'])('package %s blocks missing lens and prescription before any upload or addon selection',async button=>{
   usePackageProduct();await mount();
-  expect(host.querySelector('[data-testid=product-optical-options]').textContent).toContain('Lensa & Resep per Item (Wajib)');
-  expect(host.querySelector('[data-testid=product-lens-type]').required).toBe(true);
+  expect(host.querySelector('[data-testid=product-optical-options]').textContent).toContain('Resep per Item (Wajib)');
+  expect(host.querySelector('[data-testid=product-lens-type-clear]').required).toBe(true);
   await click(host.querySelector(`[data-testid=${button}]`));
   expect(host.querySelectorAll('[role=alert]')).toHaveLength(2);
   expect(host.querySelector('[data-testid=addon-skip]')).toBeNull();
-  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('lensa dan resep'));
+  expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Lensa dan resep'));
   expect(api.post).not.toHaveBeenCalled();expect(mockNavigate).not.toHaveBeenCalled();
   await chooseLens('');
   await click(host.querySelector(`[data-testid=${button}]`));
-  expect(host.querySelector('[data-testid=product-lens-index]').getAttribute('aria-invalid')).toBe('true');
+  expect(host.querySelector('[role=alert]').textContent).toContain('Resep wajib');
   expect(api.post).not.toHaveBeenCalled();
 });
 
@@ -252,7 +242,7 @@ test('package requires an actual lens index and rejects whitespace-only prescrip
   await enterNotes('OD SPH -1; OS SPH -1');
   await click(host.querySelector('[data-testid=add-to-cart-btn]'));
   expect(host.querySelectorAll('[role=alert]')).toHaveLength(1);
-  expect(host.querySelector('[data-testid=product-lens-type]').getAttribute('aria-invalid')).toBe('true');
+  expect(host.querySelector('[role=alert]').textContent).toContain('Jenis Lensa');
   await chooseLens();await enterNotes(' \n ');
   await click(host.querySelector('[data-testid=buy-now-btn]'));
   expect(host.querySelectorAll('[role=alert]')).toHaveLength(1);
@@ -280,18 +270,19 @@ test.each(['notes','photo','profile'])('package with lens and %s prescription pr
   await click(host.querySelector('[data-testid=buy-now-btn]'));
   await click(host.querySelector('[data-testid=addon-skip]'));
   const rx=source==='notes'?{notes:'OD SPH -1; OS SPH -1'}:source==='photo'?{attachment_upload_id:'private-rx'}:{od_sph:0,os_sph:0};
-  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_index_id:'clear161',prescription:expect.objectContaining(rx)}));
+  expect(api.post).toHaveBeenCalledWith('/cart',expect.objectContaining({lens_type_id:'t1',prescription:expect.objectContaining(rx)}));
   expect(mockNavigate).toHaveBeenCalledWith('/cart');
 });
 
 test('editing a package cannot remove the prescription or lens before returning to checkout',async()=>{
   usePackageProduct();const fallback=api.get.getMockImplementation();
-  api.get.mockImplementation((url,config)=>url==='/cart'?Promise.resolve({data:{items:[{id:'owned',product:{...product,product_type:'package'},variant_id:'v1',quantity:1,lens_index:{id:'clear161'},prescription:{notes:'Resep tersimpan'}}]}}):fallback(url,config));
+  api.get.mockImplementation((url,config)=>url==='/cart'?Promise.resolve({data:{items:[{id:'owned',product:{...product,product_type:'package'},variant_id:'v1',quantity:1,lens_type_id:'t1',prescription:{notes:'Resep tersimpan'}}]}}):fallback(url,config));
   await mount('/products/frame?cart_item_id=owned');await enterNotes('');
   await click(host.querySelector('[data-testid=add-to-cart-btn]'));
   expect(api.patch).not.toHaveBeenCalled();expect(mockNavigate).not.toHaveBeenCalled();
   expect(host.querySelector('[role=alert]').textContent).toContain('Resep wajib');
-  await enterNotes('Resep baru');await chooseLens('');
+  await enterNotes('Resep baru');await chooseLens();
   await click(host.querySelector('[data-testid=buy-now-btn]'));
-  expect(api.patch).not.toHaveBeenCalled();expect(mockNavigate).not.toHaveBeenCalled();
+  expect(api.patch).toHaveBeenCalledWith('/cart/owned/configuration',expect.objectContaining({lens_type_id:'t1',prescription:expect.objectContaining({notes:'Resep baru'})}));
+
 });

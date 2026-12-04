@@ -46,7 +46,7 @@ async def duplicate_product(session, source, admin_id):
     copied = PRODUCT_FIELDS - {'name', 'slug', 'sku', 'is_active', 'flash_sale_price', 'sold_count_adjustment'}
     product = m.Product(id=m.new_id(), **{field: deepcopy(getattr(source, field)) for field in copied},
         name=source.name[:245] + ' (Salinan)', sku=_duplicate_sku(source.sku),
-        slug=source.slug[:160] + '-salinan-' + m.new_id()[:16], is_active=False, flash_sale_price=None)
+        slug=source.slug[:160] + '-salinan-' + m.new_id()[:16], is_active=False, price=0, discount_price=None, flash_sale_price=None)
     session.add(product)
     await session.flush()
     variants = (await session.scalars(select(m.ProductVariant).where(m.ProductVariant.product_id == source.id)

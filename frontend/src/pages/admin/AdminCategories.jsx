@@ -1,4 +1,5 @@
 import {AdminModalBackdrop} from "../../components/AdminDialog";
+import LensTypeSimulatorFields from "../../components/LensTypeSimulatorFields";
 import FormField from "../../components/FormField";
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, apiError } from '../../lib/api';
@@ -33,7 +34,7 @@ export default function AdminCategories() {
     }
     setSaving(true); setError('');
     const isBrand = editing.group_type === 'brand';
-    const fields = isBrand ? ['name', 'slug', 'description', 'logo', 'is_active'] : ['name', 'group_type', 'code', 'slug', 'description', 'icon', 'banner_image', 'sort_order', 'is_featured', 'is_active', 'enable_tinting'];
+    const fields = isBrand ? ['name', 'slug', 'description', 'logo', 'is_active'] : ['name', 'group_type', 'code', 'slug', 'description', 'icon', 'banner_image', 'sort_order', 'is_featured', 'is_active', 'enable_tinting', 'simulator_sku_id','simulator_index','simulation_design'];
     const body = Object.fromEntries(fields.filter(key => editing[key] !== undefined).map(key => [key, editing[key]]));
     if (!body.code) delete body.code; if (!body.slug) delete body.slug;
     try { await api[editing.id ? 'put' : 'post'](`/admin/${isBrand ? 'brands' : 'categories'}${editing.id ? '/' + editing.id : ''}`, body); setEditing(null); toast.success('Master data disimpan'); await load(); }
@@ -53,11 +54,12 @@ export default function AdminCategories() {
       {loading ? <p role="status" className="p-6">Memuat master data…</p> : <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="master-category-table"><thead className="bg-meow-bg"><tr><th className="text-left p-4">Nama</th><th className="text-left p-4">Status</th>{group==='lens_type'&&<th className="text-left p-4">Tinting</th>}<th className="text-right p-4">Aksi</th></tr></thead><tbody>{shown.map(item => <tr key={item.id} className="border-t"><td className="p-4 font-semibold">{item.name}</td><td className="p-4">{item.is_active ? 'Aktif' : 'Nonaktif'}</td>{group==='lens_type'&&<td className="p-4">{item.enable_tinting?'Aktif':'Nonaktif'}</td>}<td className="p-4"><div className="flex justify-end gap-3"><button aria-label={`Edit ${item.name}`} onClick={() => open(item)} className="flex items-center gap-1 text-meow-salmon"><Edit2 size={14} />Edit</button><button aria-label={`Hapus ${item.name}`} onClick={() => remove(item)} className="flex items-center gap-1 text-red-600"><Trash2 size={14} />Hapus</button></div></td></tr>)}</tbody></table>{!shown.length && <p className="text-center p-8 text-meow-gray">Tidak ada data pada grup ini.</p>}</div>}
       <div className="p-4 border-t flex justify-between text-sm"><button disabled={page <= 1} onClick={() => setPage(page - 1)}>Sebelumnya</button><span>{Math.min(page, pageCount)} / {pageCount}</span><button disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Berikutnya</button></div>
     </section>
-    {editing && <AdminModalBackdrop className="fixed inset-0 z-50 bg-black/60 p-4 grid place-items-center"><form role="dialog" aria-modal="true" aria-labelledby="master-form-title" onSubmit={save} onClick={e => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4">
+    {editing && <AdminModalBackdrop className="fixed inset-0 z-50 bg-black/60 p-4 grid place-items-center"><form role="dialog" aria-modal="true" aria-labelledby="master-form-title" onSubmit={save} onClick={e => e.stopPropagation()} className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 max-h-[90dvh] overflow-y-auto">
       <div className="flex justify-between items-center gap-3"><h2 id="master-form-title" className="text-xl font-bold">{editing.id ? 'Edit' : 'Tambah'} {label}</h2><button type="button" className="text-sm font-semibold" disabled={saving} onClick={() => setEditing(null)}>Batalkan</button></div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <label className="block text-sm">Nama<input required maxLength={group === 'gender' ? 64 : 255} value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} className="w-full bg-meow-bg rounded-xl border px-3 py-2 mt-1" /></label>
       {!editing.id && group === 'product_type' && <label className="block text-sm">Jenis produk sistem<select required disabled={!productTypes.length} value={editing.code} onChange={e => setEditing({ ...editing, code: e.target.value })} className="w-full bg-meow-bg rounded-xl border px-3 py-2 mt-1"><option value="">Pilih jenis</option>{productTypes.map(item => <option key={item.code} value={item.code}>{`${item.name}`}</option>)}</select>{!productTypes.length && <span role="alert" className="block text-red-700 mt-1">Pilihan Jenis Produk belum tersedia. Muat ulang halaman setelah backend diperbarui.</span>}</label>}
+      {group==='lens_type'&&<LensTypeSimulatorFields key={editing.id||'new'} value={editing} onChange={setEditing} disabled={saving}/>}
       {group==='lens_type'&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(editing.enable_tinting)} onChange={e=>setEditing({...editing,enable_tinting:e.target.checked})}/>Aktifkan pilihan tinting</label>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.is_active} onChange={e => setEditing({ ...editing, is_active: e.target.checked })} />Aktif</label>
       <div className="flex gap-3"><button type="button" className="btn-secondary flex-1" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="btn-primary flex-1" disabled={saving || (!editing.id && group === 'product_type' && !productTypes.length)}>{saving ? 'Menyimpan…' : 'Simpan'}</button></div>

@@ -199,6 +199,8 @@ class Product(UpdatedMixin, Base):
     sale_role: Mapped[str] = mapped_column(String(16), server_default="main", nullable=False)
     primary_category_id: Mapped[str | None] = mapped_column(ID, ForeignKey("categories.id", ondelete="RESTRICT"), index=True)
     brand_id: Mapped[str | None] = mapped_column(ID, ForeignKey("brands.id", ondelete="RESTRICT"), index=True)
+    # Retired compatibility columns: migration 0024 clears these values and
+    # guards require zero/NULL. ProductLensType owns all current prices.
     price: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     discount_price: Mapped[Decimal | None] = mapped_column(MONEY)
     # Retain the old product-level value for reconciliation; the authoritative
@@ -403,6 +405,7 @@ class VirtualTryOnAsset(UpdatedMixin, Base):
 
 # ----------------------- Cart and shipping quotation -----------------------
 class CartItem(UpdatedMixin, Base):
+    configuration_required: Mapped[bool] = mapped_column(Boolean, server_default="0", nullable=False)
     lens_type_id: Mapped[str | None] = mapped_column(ID, ForeignKey("categories.id", ondelete="RESTRICT"))
     lens_normal_price: Mapped[Decimal | None] = mapped_column(MONEY)
     lens_discount_price: Mapped[Decimal | None] = mapped_column(MONEY)

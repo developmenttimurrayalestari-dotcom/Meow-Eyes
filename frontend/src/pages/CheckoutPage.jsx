@@ -140,8 +140,7 @@ export default function CheckoutPage() {
   const validPreview = preview && previewKey === payloadKey && previewCartVersion === cartVersion && currentShipping && !previewLoading;
   const lensSubtotal = Number(preview?.lens_subtotal ?? cartItems.reduce((sum, item) => sum + Number(item.lens_price || 0) * item.quantity, 0));
   const addonSubtotal = Number(preview?.addon_subtotal ?? cartItems.reduce((sum, item) => sum + Number(item.addon_price || 0) * item.quantity, 0));
-  const tintingSubtotal = Number(preview?.tinting_subtotal ?? cartItems.reduce((sum, item) => sum + Number(item.tinting_price || 0) * item.quantity, 0));
-  const productSubtotal = Number(preview?.product_subtotal ?? Number(preview?.subtotal || 0) - lensSubtotal - addonSubtotal - tintingSubtotal);
+  const productSubtotal = Number(preview?.product_subtotal ?? Number(preview?.subtotal || 0) - lensSubtotal - addonSubtotal);
   const paymentReady = paymentMode === 'cod' ? integrations?.cod?.ready : integrations?.payment?.ready;
   const setPinAt = (index, value) => {
     if (!/^\d?$/.test(value)) return;
@@ -250,7 +249,6 @@ export default function CheckoutPage() {
           <Row label={"Harga produk"} testId="checkout-product-subtotal" value={validPreview ? formatIDR(productSubtotal) : "—"} />
           <Row label={"Tambahan lensa"} testId="checkout-lens-subtotal" value={validPreview ? formatIDR(lensSubtotal) : "—"} />
           {addonSubtotal > 0 && <Row label={"Add On"} testId="checkout-addon-subtotal" value={validPreview ? formatIDR(addonSubtotal) : '—'} />}
-          {cartItems.some(item=>item.tinting) && <Row label="Tinting" testId="checkout-tinting-subtotal" value={validPreview ? formatIDR(tintingSubtotal) : '—'} />}
           <Row label={"Subtotal"} value={validPreview ? formatIDR(preview.subtotal) : "—"} />
           {validPreview&&preview.cashback_points>0&&<p className="text-xs text-green-800">Cashback voucher: {preview.cashback_points} poin (senilai {formatIDR(preview.cashback_amount)}), diterima setelah pesanan selesai.</p>}
           {validPreview&&preview.shipping_discount>0&&<Row label="Potongan Ongkir" value={`−${formatIDR(preview.shipping_discount)}`} />}

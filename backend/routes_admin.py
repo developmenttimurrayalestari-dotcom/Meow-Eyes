@@ -218,7 +218,8 @@ async def admin_list_categories(group_type: str | None = None, admin: User = Dep
         query = select(m.Category).where(m.Category.group_type != 'collection')
         if group_type: query = query.where(m.Category.group_type == group_type)
         rows = (await s.scalars(query.order_by(m.Category.group_type, m.Category.sort_order, m.Category.name, m.Category.id))).all()
-        return {'categories': [row_dict(row) for row in rows], 'groups': list(GROUPS),
+        from mysql.lens_type_simulator import admin_payload
+        return {'categories': await admin_payload(s,rows), 'groups': list(GROUPS),
                 'product_types': list(PRODUCT_TYPE_OPTIONS)}
 
 def _master_values(req):
@@ -235,16 +236,21 @@ def _master_values(req):
 
 @router.post('/categories')
 async def create_category(req: CategoryCreate, admin: User = Depends(current_admin)):
+    from mysql.lens_type_simulator import validate_request,write
+    await validate_request(req)
     async with session_scope() as s:
         data = _master_values(req)
         if await s.scalar(select(m.Category.id).where(m.Category.group_type == data['group_type'], m.Category.code == data['code'])): raise HTTPException(409, 'Master data sudah ada pada grup ini')
         if await s.scalar(select(m.Category.id).where(m.Category.group_type == data['group_type'], func.lower(m.Category.name) == data['name'].lower())): raise HTTPException(409, 'Nama master sudah ada pada grup ini')
         data['slug'] = await unique_slug(s, m.Category, req.slug or data['group_type'].replace('_','-') + '-' + slugify(req.name))
         category = m.Category(id=m.new_id(), **safe_values(m.Category, data)); s.add(category); await s.flush()
+        await write(s,category,req,admin.user_id)
         return {'ok': True, 'category': row_dict(category)}
 
 @router.put('/categories/{cid}')
 async def update_category(cid: str, req: CategoryCreate, admin: User = Depends(current_admin)):
+    from mysql.lens_type_simulator import validate_request,write
+    await validate_request(req,cid)
     async with session_scope() as s:
         category = await get_or_404(s, m.Category, cid, lock=True)
         data = _master_values(req.model_copy(update={'code': req.code or category.code}))
@@ -252,6 +258,7 @@ async def update_category(cid: str, req: CategoryCreate, admin: User = Depends(c
         if await s.scalar(select(m.Category.id).where(m.Category.id != cid, m.Category.group_type == data['group_type'], func.lower(m.Category.name) == data['name'].lower())): raise HTTPException(409, 'Nama master sudah ada pada grup ini')
         data['slug'] = req.slug or category.slug
         apply_fields(category, data, set(CategoryCreate.model_fields)); await s.flush()
+        await write(s,category,req,admin.user_id)
         return {'ok': True, 'category': row_dict(category)}
 
 @router.delete('/categories/{cid}')
@@ -261,9 +268,13 @@ async def delete_category(cid: str, admin: User = Depends(current_admin)):
         used = await _count(s, m.ProductCategory, m.ProductCategory.category_id == cid) or await _count(s, m.Product, m.Product.primary_category_id == cid)
         used = used or await _count(s, m.FlashSaleCategory, m.FlashSaleCategory.category_id == cid) or await _count(s, m.FlashSaleItem, m.FlashSaleItem.source_category_id == cid)
         used = used or await _count(s, m.Banner, m.Banner.link_category_id == cid)
-        used = used or await _count(s, m.LensIndexType, m.LensIndexType.category_id == cid)
+        used = used or await _count(s, m.ProductLensType, m.ProductLensType.lens_type_id == cid)
+        used = used or await _count(s, m.OrderItemLensPrice, m.OrderItemLensPrice.lens_type_id == cid)
         if category.group_type == 'product_type': used = used or await _count(s, m.Product, m.Product.product_type == category.code)
-        if used: raise HTTPException(409, 'Master data masih digunakan produk, Lens Index, promo, atau banner. Gunakan Nonaktifkan jika masih diperlukan sebagai riwayat.')
+        if used: raise HTTPException(409, 'Master data masih digunakan produk, riwayat pesanan, promo, atau banner. Gunakan Nonaktifkan jika masih diperlukan sebagai riwayat.')
+        await s.execute(delete(m.LensIndexType).where(m.LensIndexType.category_id==cid))
+        from mysql.lens_type_simulator import remove
+        await remove(s,cid)
         await s.delete(category)
     return {'ok': True}
 

@@ -1988,3 +1988,198 @@ Validasi: build produksi menghasilkan `Compiled successfully`; 16 tes deteksi
 wajah, tracking, dan halaman Virtual Try-On lulus. Uji Webpack dengan bundle
 MediaPipe asli serta fixture source map yang hilang menghasilkan nol warning
 SDK, sementara dua warning pada fixture aplikasi tetap dilaporkan.
+
+<a id="lens-type-simulator"></a>
+
+## Penyederhanaan Jenis Lensa dan pemetaan simulator — 4 Desember 2026
+
+Di detail produk, **Pilih Jenis Lensa** sekarang berupa pilihan tombol seperti
+varian, tepat di bawah **Pilih Varian** dan sebelum jumlah produk. Form di bawah
+tombol beli hanya berisi resep profil, catatan, dan foto resep; pilihan indeks
+lensa sudah dihapus. Tinting tetap mengikuti izin pada Jenis Lensa yang dipilih.
+Harga per Jenis Lensa pada produk sudah mencakup produk dan lensa, tanpa biaya
+indeks tambahan. Paket tetap memerlukan Jenis Lensa dan resep, kecuali pilihan
+Frame Only. Frame tanpa konfigurasi harga wajib masih dapat dibeli sendiri.
+
+Menu admin **Produk Lensa & Harga** dan **Lens Indexes** dihentikan. Kedua URL
+lama diarahkan ke **Kategori**. API master lama mengembalikan HTTP 410 dengan
+petunjuk memperbarui halaman, sehingga klien lama tidak membuat konfigurasi
+yang sudah dihentikan.
+
+Pemetaan preview 3D berada di **Admin → Kategori → Jenis Lensa → Edit**:
+
+1. Klik **Muat Master SKU Simulator** untuk membaca katalog database simulator
+   yang sudah dikonfigurasi. Pencarian memakai kode atau nama SKU.
+2. Pilih **Master SKU simulator**, lalu **Indeks bahan untuk preview** yang
+   tersedia pada SKU tersebut. Indeks ini hanya parameter perhitungan preview,
+   bukan pilihan tambahan atau biaya pada halaman pelanggan.
+3. Pilih desain perhitungan. Single Vision memakai angka resep yang tersimpan;
+   desain khusus tetap mengikuti keterbatasan ilustrasi simulator.
+4. Simpan. Pemetaan berlaku untuk seluruh produk yang memakai Jenis Lensa ini.
+
+SKU dan nama bahan simulator hanya tersedia di admin. Respons pelanggan tetap
+berisi data numerik preview, tanpa nama merek atau nama lensa sumber simulator.
+Jika pemetaan belum tersedia, preview memberi keterangan bahwa bahan masih
+ilustrasi umum. Resep angka tetap dipakai bila lengkap; foto/catatan saja memakai
+contoh 0.00 / plano dengan label yang jelas. Kegagalan memuat katalog tidak
+menghapus pemetaan yang sudah disimpan.
+
+### Migrasi dan penerapan
+
+Head terbaru adalah **`20261204_0023`**. Jalankan dari direktori `backend` sebelum
+menjalankan versi backend baru:
+
+```bash
+.venv_backend/bin/python -m alembic upgrade head
+.venv_backend/bin/python -m alembic current
+```
+
+Di Windows gunakan `.venv_backend\Scripts\python.exe`. Setelah migrasi berhasil,
+restart backend dan sajikan build frontend terbaru. Perubahan kode ini belum
+menjalankan migrasi pada database operasional maupun me-restart PM2.
+
+Migrasi memindahkan pemetaan SKU/index lama ke Jenis Lensa jika hasilnya tunggal
+dan tidak menimpa pemetaan baru yang sudah dipilih admin. Jika satu Jenis Lensa
+memiliki beberapa pemetaan lama yang berbeda, admin harus memilih pemetaan
+yang sesuai melalui form di atas. Sistem tidak menebak bahan lensa.
+
+Relasi master lensa lama dilepas dari keranjang. Keranjang yang kehilangan
+pilihan wajib ditandai untuk diperbarui sebelum checkout; resepnya dipertahankan.
+Data master lama diarsipkan dan dinonaktifkan untuk pembelian baru. Tabel serta
+referensi/snapshot pesanan lama dipertahankan agar riwayat transaksi tidak rusak.
+Harga, stok, ongkir, dan preview pembelian baru tidak mengambil master lama.
+
+Ekspor DDL tersedia di `backend/sql/023_retire_lens_master.sql`. Gunakan migrasi
+Alembic online untuk penerapan: pemindahan pemetaan SKU memerlukan pembacaan
+data saat migrasi dan tidak dijalankan oleh ekspor SQL offline tersebut.
+
+Validasi: 416 tes frontend dan 647 tes backend lulus. Build produksi dan app-shell
+offline berhasil. Audit label memeriksa 425 kontrol di 181 file tanpa temuan.
+Sebelas pemeriksaan browser desktop/mobile pada build produksi memverifikasi
+pilihan Jenis Lensa, harga, tinting, preview checkout, dan penyimpanan pemetaan
+SKU, tanpa exception JavaScript. API contoh terisolasi digunakan; tidak ada
+pesanan, pembayaran, atau perubahan layanan eksternal yang dibuat.
+
+Satu tes integrasi MySQL dilewati karena memerlukan database `test_meow_*`
+khusus. Dua tes symlink dikecualikan dari pengulangan suite setelah Windows
+menolak hak pembuatannya (`WinError 1314`). Tes fitur memakai SQLite terisolasi;
+DDL MySQL diverifikasi melalui ekspor Alembic. Database operasional belum
+dimigrasikan atau dipakai untuk pengujian.
+
+## Ubah password dari profil — 4 Desember 2026
+
+Halaman **Profil → Ubah Password** menyediakan password saat ini, password baru,
+dan konfirmasi password baru, beserta tombol tampilkan/sembunyikan password dan
+tautan Lupa Password. Password baru minimal 8 karakter, maksimal 72 byte UTF-8,
+harus cocok dengan konfirmasi, dan harus berbeda dari password saat ini.
+
+API `POST /api/auth/password/change` memerlukan sesi aktif dan memverifikasi
+password saat ini. Akun Google/Facebook yang sudah menyelesaikan pembuatan
+password dan PIN dapat memakai form yang sama. Password disimpan sebagai hash;
+PIN, provider login, dan data profil tidak diubah. Password saat ini yang salah
+menghasilkan HTTP 400 agar pengguna dapat memperbaikinya tanpa keluar akun.
+
+Perubahan password, pembatalan tautan reset lama, dan pencabutan sesi lain
+dilakukan dalam satu transaksi. Sesi yang mengirim perubahan tetap aktif;
+sesi akun tersebut di perangkat lain harus login kembali. Session diperiksa
+ulang setelah akun dikunci agar permintaan dengan sesi yang sudah dicabut tidak
+dapat mengganti password berdasarkan autentikasi lama.
+
+Tidak ada migrasi database tambahan. Untuk penerapan, perbarui backend,
+restart proses backend, dan sajikan build frontend terbaru. Pengujian memakai
+database terisolasi: 31 tes backend terkait autentikasi/reset password serta
+425 tes frontend lulus. Build produksi dan app-shell offline berhasil; audit
+426 kontrol form di 182 file tidak menemukan label yang hilang.
+
+## Tinting sebagai identifikasi warna — 4 Desember 2026
+
+Tinting sekarang hanya mengidentifikasi warna lensa yang dipilih. **Manage
+Tinting** mengatur kode, nama, warna HEX, solid/gradasi, kelompok, urutan, dan
+status aktif. Kolom harga, harga pada kartu warna, serta keterangan biaya
+tinting sudah dihapus. Harga produk/Jenis Lensa dan Add On mengikuti aturan
+masing-masing; pilihan tinting tidak menambah harga per unit, subtotal, total,
+atau dasar perhitungan voucher/poin.
+
+Warna tinting tetap disimpan terpisah per baris keranjang dan disalin ke
+pesanan. Detail produk, keranjang, checkout, riwayat pesanan, detail admin,
+dan preview lensa tetap menampilkan atau memakai identitas/warna tinting.
+Ringkasan harga tidak lagi memiliki baris biaya tinting, termasuk Rp 0.
+
+Katalog awal tidak memiliki `additional_price`. Pembacaan master dan snapshot
+lama membuang properti harga dari respons; CRUD admin juga membersihkan
+properti tersebut pada data master yang disimpan. Keranjang lama dihitung
+ulang tanpa biaya tinting walaupun master/snapshot lamanya masih menyimpan
+angka harga. Request CRUD yang mencoba mengirim harga ditolak sebagai field
+yang tidak didukung. Pilihan warna yang dihapus/nonaktif tetap dapat dikenali
+dan dihapus dari keranjang, dengan validasi ketersediaan saat checkout.
+
+Transaksi yang sudah dibuat mempertahankan total dan data audit tersimpan.
+Harga tinting tidak ditampilkan pada detailnya. Jika rincian komponen pesanan
+lama tidak cocok dengan subtotal tersimpan, admin menampilkan nilai transaksi
+asli tanpa membuat rincian harga pengganti.
+
+Tidak diperlukan migrasi database tambahan. Terapkan backend dan build
+frontend terbaru, restart backend, lalu muat ulang halaman. Tarif ongkir lama
+yang snapshot-nya berubah perlu dihitung ulang melalui checkout.
+
+Validasi: 427 tes frontend dan 96 tes backend terkait tinting, perhitungan
+checkout, integrasi ongkir/pembayaran, snapshot pesanan, dan preview lensa
+lulus. Audit 425 kontrol form di 182 file tidak menemukan label yang hilang.
+Build produksi dan app-shell offline berhasil. Delapan pemeriksaan browser
+desktop/mobile memastikan pilihan warna, detail checkout, dan form admin tanpa
+harga, termasuk saat respons contoh masih memuat properti harga lama; tidak
+ada exception JavaScript atau halaman mobile yang melebar secara horizontal.
+Pengujian backend memakai database terisolasi dan adaptor layanan contoh;
+tidak ada transaksi atau konfigurasi layanan operasional yang diubah.
+
+## Semua harga produk berdasarkan Jenis Lensa — 4 Desember 2026
+
+Form tambah/edit produk hanya menyediakan harga normal dan diskon pada
+**Harga Produk per Jenis Lensa**. Input harga produk mandiri dan harga diskon
+mandiri dihapus. Produk aktif wajib memiliki minimal satu harga dengan master
+Jenis Lensa aktif; produk nonaktif dapat disimpan sebagai draft. Harga baru
+harus diisi secara eksplisit, tanpa mengambil nilai lama secara otomatis.
+
+API create/update menolak `price`, `discount_price`, dan `flash_sale_price`
+di level produk, serta harga override varian warna. Nilai harga yang tampil
+pada respons katalog merupakan hasil dari relasi `product_lens_types`.
+Katalog, filter harga, wishlist, Add On, keranjang, dan checkout tidak memakai
+harga mandiri sebagai cadangan. Produk tanpa harga yang tersedia tidak dapat
+dibeli. Frame tanpa lensa menggunakan pilihan **Frame Only / Tanpa Lensa**.
+Untuk Add On, harga berasal dari pilihan Jenis Lensa aktif termurah; tidak
+ada harga varian warna yang menggantikannya.
+
+Flash Sale kategori tetap menerapkan persentase/potongan pada harga normal
+masing-masing Jenis Lensa, tanpa menumpuk diskon biasa. Promo harga manual
+menggunakan harga normal Jenis Lensa termurah sebagai acuan proporsinya.
+Harga akhir dan Jenis Lensa disalin ke snapshot pesanan saat checkout.
+
+Migrasi **`20261204_0024`** memindahkan harga produk lama yang belum memiliki
+relasi harga ke seluruh Jenis Lensa yang sudah ditandai. Jika belum ada tag
+Jenis Lensa, migrasi memakai **Frame Only / Tanpa Lensa**. Relasi harga yang
+sudah dikonfigurasi dipertahankan. Nilai mandiri lama dikosongkan, termasuk
+override varian; kolom kompatibilitas dipertahankan dengan nilai 0/NULL dan
+guard MySQL mencegah pengisian ulang. Riwayat harga dan total transaksi lama
+tidak ditulis ulang. Keranjang tanpa pilihan harga yang cocok perlu diperbarui.
+
+Jalankan dari folder `backend` pada server, sebelum restart backend baru:
+
+```bash
+.venv_backend/bin/python -m alembic upgrade head
+.venv_backend/bin/python -m alembic current
+```
+
+Pada Windows gunakan `.venv_backend\Scripts\python.exe`. Ekspor SQL tersedia
+di `backend/sql/024_lens_owned_prices.sql`. Migrasi database operasional belum
+dijalankan dalam pembaruan kode ini. Setelah migrasi, gunakan build frontend
+terbaru dan restart backend.
+
+Import Excel menghubungkan harga ke kolom `lens_type` (ID/kode/nama master);
+tanpa kolom ini digunakan Frame Only. Harga berbeda per warna ditolak.
+Relasi harga lain pada produk yang diperbarui melalui import dipertahankan.
+
+Validasi: pengujian khusus migrasi, API harga, katalog, Flash Sale, keranjang,
+Add On, snapshot pesanan, ekspor SQL, lifecycle, dan kontrak route lulus (31
+tes backend). Build produksi dan app-shell offline berhasil. Audit 423
+kontrol form di 182 file tidak menemukan label yang hilang. Database pengujian
+SQLite terisolasi; migrasi belum dijalankan terhadap MySQL operasional.

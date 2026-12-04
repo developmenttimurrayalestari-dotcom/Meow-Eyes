@@ -1,4 +1,4 @@
-"""Tinting catalog, cart ownership, authoritative prices and frozen orders."""
+"""Tinting identification, cart ownership, no surcharges and frozen orders."""
 import asyncio
 from copy import deepcopy
 from decimal import Decimal
@@ -16,11 +16,29 @@ from mysql.commerce import checkout_quote, create_checkout, priced_cart
 from mysql.tinting import DEFAULTS, KEY
 from routes_tinting import router
 from routes_shopping import router as shopping
-from tests_mysql.test_integrations import env, adapters, prepared  # noqa: F401
-from tests_mysql.commerce_scenarios import seed_commerce_fixture
+from tests_mysql.test_integrations import env, adapters, prepared as prepared_base  # noqa: F401
+from tests_mysql.commerce_scenarios import seed_commerce_fixture as seed_fixture
 from tests_mysql.sql_helpers import isolated_database
 
 BODY={key:value for key,value in DEFAULTS[0].items() if key!='id'} | {'version':0,'code':'CUSTOM','name':'Custom color'}
+
+
+async def allow_tinting(d):
+    async with session_scope() as s:
+        kind=await s.scalar(select(m.Category).where(m.Category.group_type=='lens_type',m.Category.code=='single-vision'))
+        kind.enable_tinting=True
+        s.add(m.ProductCategory(product_id=d['frame'],category_id=kind.id))
+        (await s.get(m.CartItem,d['cart'])).lens_type_id=kind.id
+        d['type']=kind.id
+    return d
+
+
+async def seed_commerce_fixture(**kwargs):
+    return await allow_tinting(await seed_fixture(**kwargs))
+
+
+async def prepared(adapters):
+    return await allow_tinting(await prepared_base(adapters))
 
 
 def app_for(user):
@@ -29,7 +47,7 @@ def app_for(user):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://test')
 
 
-def test_seed_and_permissioned_crud_with_price_hex_validation_and_stale_versions():
+def test_seed_and_permissioned_color_crud_reject_prices_and_keep_hex_validation_and_versions():
     async def run():
         async with isolated_database():
             d=await seed_commerce_fixture(bundle=False)
@@ -39,8 +57,8 @@ def test_seed_and_permissioned_crud_with_price_hex_validation_and_stale_versions
                 assert len(initial['items'])==66 and initial['version']==0
                 public=(await client.get('/api/tinting')).json()['items']
                 assert len(public)==61 and not any('source_note' in item for item in public)
-                assert {item['additional_price'] for item in public if item['group']=='therapeutic'}=={120000}
-                assert {item['additional_price'] for item in public if item['group']!='therapeutic'}=={60000}
+                assert not any('additional_price' in item for item in public+initial['items'])
+                assert all('additional_price' not in item for item in DEFAULTS)
                 for change in ({'hex_color':'red'},{'hex_color':'url(javascript:bad)'},{'additional_price':-1},
                                {'additional_price':True},{'additional_price':1.5},{'name':' '},
                                {'bottom_hex_color':None},{'requires_sample':True}):
@@ -50,7 +68,7 @@ def test_seed_and_permissioned_crud_with_price_hex_validation_and_stale_versions
                 created=await client.post('/api/admin/tinting',json=BODY)
                 assert created.status_code==200,created.text
                 color=next(item for item in created.json()['items'] if item['code']=='CUSTOM')
-                updated=await client.put('/api/admin/tinting/'+color['id'],json={**BODY,'version':1,'hex_color':'#123abc','additional_price':75000})
+                updated=await client.put('/api/admin/tinting/'+color['id'],json={**BODY,'version':1,'hex_color':'#123abc'})
                 assert updated.status_code==200
                 assert next(item for item in updated.json()['items'] if item['id']==color['id'])['hex_color']=='#123ABC'
                 assert (await client.put('/api/admin/tinting/'+color['id'],json={**BODY,'version':1})).status_code==409
@@ -73,8 +91,8 @@ def test_cart_choice_is_owned_optional_priced_per_quantity_and_never_merges_with
                 response=await client.patch('/api/cart/'+d['cart']+'/tinting',json={'tinting_id':'tinting-04s'})
                 assert response.status_code==200,response.text
                 item=response.json()['cart_item']
-                assert item['tinting_price']==60000 and item['quantity']==2
-                assert item['subtotal']==float((Decimal('1000.10')+60000)*2)
+                assert 'tinting_price' not in item and 'additional_price' not in item['tinting'] and item['quantity']==2
+                assert item['subtotal']==float(Decimal('1000.10')*2)
                 await client.post('/api/cart',json={'product_id':d['frame'],'variant_id':d['vf'],'quantity':1})
                 async with read_session() as s:
                     assert len((await s.scalars(select(m.CartItem).where(m.CartItem.user_id==d['alice']))).all())==2
@@ -88,7 +106,7 @@ def test_cart_choice_is_owned_optional_priced_per_quantity_and_never_merges_with
     asyncio.run(run())
 
 
-def test_tinting_changes_invalidate_quotes_and_order_retains_color_price_after_master_edits(adapters):
+def test_tinting_changes_invalidate_quotes_and_order_retains_color_without_any_surcharge(adapters):
     async def run():
         async with isolated_database():
             d=await prepared(adapters)
@@ -102,10 +120,11 @@ def test_tinting_changes_invalidate_quotes_and_order_retains_color_price_after_m
                 req=d['req'].model_copy(update={'shipping_quote_id':option['quote_id']})
                 async with read_session() as s:
                     preview=await checkout_quote(s,await s.get(m.User,d['alice']),req)
-                    assert preview.payload()['tinting_subtotal']==60000
+                    assert 'tinting_subtotal' not in preview.payload()
+                    assert preview.subtotal==Decimal('1000.10')
                 order=(await create_checkout(d['alice'],req))['order']
                 assert order['items'][0]['tinting']['code']=='04G'
-                assert order['items'][0]['tinting']['additional_price']==60000
+                assert 'additional_price' not in order['items'][0]['tinting']
                 frozen_total=order['total']
                 async with session_scope() as s:
                     values=deepcopy(DEFAULTS)
@@ -117,7 +136,9 @@ def test_tinting_changes_invalidate_quotes_and_order_retains_color_price_after_m
                     saved=await order_dict(s,await s.get(m.Order,order['id']))
                     assert saved['items'][0]['tinting']['code']=='04G'
                     assert saved['items'][0]['tinting']['name']=='Black Gradient'
-                    assert saved['items'][0]['tinting']['additional_price']==60000 and saved['total']==frozen_total
+                    assert 'additional_price' not in saved['items'][0]['tinting'] and saved['total']==frozen_total
+                    snapshot=await s.get(m.OrderItemTinting,order['items'][0]['id'])
+                    assert 'additional_price' not in snapshot.details
                     assert await s.get(m.CartTinting,d['cart']) is None
     asyncio.run(run())
 
@@ -140,27 +161,28 @@ def test_disabled_cart_tinting_stays_visible_and_can_be_removed_without_hiding_p
     asyncio.run(run())
 
 
-def test_different_cart_lines_and_package_tinting_are_charged_independently(adapters):
+def test_different_cart_lines_keep_independent_color_identification_without_charges(adapters):
     async def run():
         async with isolated_database():
             d=await seed_commerce_fixture(bundle=False,quantity=2,stock=10)
             async with session_scope() as s:
                 (await s.get(m.Product,d['frame'])).product_type='package'
-                s.add(m.CartItem(id='second',user_id=d['alice'],product_id=d['frame'],variant_id=d['vf'],quantity=1))
+                s.add(m.CartItem(id='second',user_id=d['alice'],product_id=d['frame'],variant_id=d['vf'],lens_type_id=d['type'],quantity=1))
             async with app_for(d['user']) as client:
                 assert (await client.patch('/api/cart/'+d['cart']+'/tinting',json={'tinting_id':'tinting-04s'})).status_code==200
                 assert (await client.patch('/api/cart/second/tinting',json={'tinting_id':'tinting-39s'})).status_code==200
                 items=(await client.get('/api/cart')).json()['items']
-                assert {item['id']:item['tinting_price'] for item in items}=={d['cart']:60000,'second':120000}
-                assert sum(item['subtotal'] for item in items)==243000.3
+                assert {item['id']:item['tinting']['code'] for item in items}=={d['cart']:'04S','second':'39S'}
+                assert all('tinting_price' not in item for item in items)
+                assert sum(item['subtotal'] for item in items)==3000.3
                 async with read_session() as s:
                     priced,weight=await priced_cart(s,d['alice'],[d['cart'],'second'])
-                    assert sum(item.tinting_price*item.cart.quantity for item in priced)==240000
+                    assert sum(item.subtotal for item in priced)==Decimal('3000.30')
                     assert weight==300
     asyncio.run(run())
 
 
-def test_admin_price_change_reprices_cart_and_invalidates_the_previous_shipping_quote(adapters):
+def test_legacy_master_fee_never_changes_prices_or_invalidates_a_color_identification_quote(adapters):
     async def run():
         async with isolated_database():
             d=await prepared(adapters)
@@ -172,7 +194,44 @@ def test_admin_price_change_reprices_cart_and_invalidates_the_previous_shipping_
                     next(item for item in values if item['id']=='tinting-04s')['additional_price']=75000
                     s.add(m.Setting(key=KEY,value={'version':1,'items':values},is_public=False))
                 req=d['req'].model_copy(update={'shipping_quote_id':option['quote_id']})
-                with pytest.raises(HTTPException) as error: await create_checkout(d['alice'],req)
-                assert error.value.status_code==409
-                assert (await client.get('/api/cart')).json()['items'][0]['tinting_price']==75000
+                row=(await client.get('/api/cart')).json()['items'][0]
+                assert 'tinting_price' not in row and 'additional_price' not in row['tinting']
+                assert row['unit_price']==1000.10
+                result=await create_checkout(d['alice'],req)
+                assert result['order']['subtotal']==1000.10
+    asyncio.run(run())
+
+
+def test_legacy_catalog_and_cart_prices_are_hidden_and_old_choices_remain_identifiable():
+    async def run():
+        async with isolated_database():
+            d=await seed_commerce_fixture(bundle=False,quantity=2)
+            legacy=deepcopy(DEFAULTS)
+            for color in legacy:color['additional_price']=999999
+            archived=next(color for color in legacy if color['id']=='tinting-04s')
+            async with session_scope() as s:
+                s.add(m.Setting(key=KEY,value={'version':0,'items':legacy},is_public=False))
+                s.add(m.CartTinting(cart_item_id=d['cart'],tinting_id=archived['id'],details=deepcopy(archived)))
+            async with app_for(d['user']) as c:
+                assert all('additional_price' not in color for color in (await c.get('/api/tinting')).json()['items'])
+                row=(await c.get('/api/cart')).json()['items'][0]
+                assert row['subtotal']==2000.2 and row['tinting']['code']=='04S'
+                assert 'additional_price' not in row['tinting'] and 'tinting_price' not in row
+            # The removed choice must remain identifiable from its old snapshot,
+            # without reviving any fee from that snapshot.
+            async with session_scope() as s:
+                setting=await s.get(m.Setting,KEY)
+                setting.value={'version':1,'items':[color for color in legacy if color['id']!=archived['id']]}
+            async with app_for(d['user']) as c:
+                row=(await c.get('/api/cart')).json()['items'][0]
+                assert row['tinting']['name']==archived['name'] and row['tinting']['is_available'] is False
+                assert 'additional_price' not in row['tinting'] and row['subtotal']==2000.2
+            async with app_for(User(user_id=d['admin'],name='Admin',role='super_admin')) as c:
+                listing=(await c.get('/api/admin/tinting')).json()
+                assert all('additional_price' not in color for color in listing['items'])
+                result=await c.post('/api/admin/tinting',json={**BODY,'version':1})
+                assert result.status_code==200,result.text
+                assert all('additional_price' not in color for color in result.json()['items'])
+            async with read_session() as s:
+                assert all('additional_price' not in color for color in (await s.get(m.Setting,KEY)).value['items'])
     asyncio.run(run())

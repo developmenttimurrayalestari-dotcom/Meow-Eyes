@@ -57,7 +57,7 @@ function LensCanvas({preview,showFrame}){
 export default function CheckoutLensPreview({item}){
   const[open,setOpen]=useState(false),[preview,setPreview]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   const[showFrame,setShowFrame]=useState(true);
-  const signature=JSON.stringify([item.id,item.product.id,item.variant_id,item.lens_index?.id,item.tinting,item.prescription]);
+  const signature=JSON.stringify([item.id,item.product.id,item.variant_id,item.lens_type_id,item.tinting,item.prescription]);
   useEffect(()=>{
     if(!open)return;
     const controller=new AbortController();setPreview(null);setError('');
@@ -65,7 +65,7 @@ export default function CheckoutLensPreview({item}){
       .catch(err=>{if(!controller.signal.aborted)setError(apiError(err,'Preview lensa belum tersedia. Anda tetap dapat melanjutkan checkout.'));});
     return()=>controller.abort();
   },[open,signature,retry,item.id]);
-  if(!item.lens_index)return null;
+  if(!item.lens_type_id||item.lens_type?.frame_only)return null;
   return <div className="mt-4" data-testid={`checkout-lens-preview-${item.id}`}>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><button type="button" className="btn-secondary inline-flex w-full sm:w-auto items-center justify-center gap-2 text-sm"><Box className="h-4 w-4 shrink-0 text-meow-salmon"/>Preview Hasil Jadi Kacamata Anda</button></DialogTrigger>

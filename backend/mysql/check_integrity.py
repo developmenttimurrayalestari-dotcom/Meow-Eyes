@@ -147,7 +147,7 @@ def load_sold_adjustment_revision():
 def load_storefront_update_revisions():
     revisions=[]
     for filename in ('20261204_0019_product_lens_prices.py','20261204_0020_password_reset.py',
-                     '20261204_0021_multi_vouchers.py','20261204_0022_manual_reviews.py'):
+                     '20261204_0021_multi_vouchers.py','20261204_0022_manual_reviews.py','20261204_0023_retire_lens_master.py','20261204_0024_lens_owned_prices.py'):
         path=Path(__file__).resolve().parents[1]/'migrations/versions'/filename
         spec=importlib.util.spec_from_file_location('_meow_update_'+filename[:14],path)
         revision=importlib.util.module_from_spec(spec);spec.loader.exec_module(revision)
@@ -174,7 +174,7 @@ async def audit(*, preflight_only: bool = False) -> dict:
             if await connection.run_sync(lambda conn: inspect(conn).has_table('alembic_version')):
                 installed = (await connection.execute(text('SELECT version_num FROM alembic_version'))).scalars().all()
             actual_installed = installed
-            update_revisions=['20261204_0019','20261204_0020','20261204_0021','20261204_0022']
+            update_revisions=['20261204_0019','20261204_0020','20261204_0021','20261204_0022','20261204_0023','20261204_0024']
             if installed and installed[0] in update_revisions:
                 revisions.extend(load_storefront_update_revisions()[:update_revisions.index(installed[0])+1])
                 installed=['20261130_0018']

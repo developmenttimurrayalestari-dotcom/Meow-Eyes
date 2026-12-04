@@ -25,7 +25,7 @@ router = APIRouter(tags=['tinting'])
 
 @router.patch('/cart/{cart_item_id}/configuration')
 async def configure_item(cart_item_id: str,body: OpticalConfiguration,user: User=Depends(current_user)):
-    from mysql.lenses import validate_index, validate_package_configuration
+    from mysql.product_lenses import validate_optical
     from mysql.commerce import save_prescription, resolve_variant
     from routes_shopping import _cart_payload
     async with session_scope() as s:
@@ -34,16 +34,14 @@ async def configure_item(cart_item_id: str,body: OpticalConfiguration,user: User
         if cart is None: raise HTTPException(404,'Item keranjang tidak ditemukan')
         product=await s.get(m.Product,cart.product_id)
         if not product or not product.is_active or product.deleted_at: raise HTTPException(409,'Produk tidak tersedia')
-        from mysql.product_lenses import validate_optical
         lens_choice=await validate_optical(s,product,body.lens_type_id,body.lens_index_id,body.prescription,body.tinting_id,lock=True)
-        cart.lens_type_id=body.lens_type_id
-        cart.lens_normal_price=lens_choice[0].price if lens_choice else None
-        cart.lens_discount_price=lens_choice[0].discount_price if lens_choice else None
-        if body.lens_type_id: cart.lens_product_id=cart.lens_variant_id=None
-        await validate_index(s,product,body.lens_index_id,lock=True)
+        cart.lens_type_id=lens_choice[1].id
+        cart.lens_normal_price=lens_choice[0].price if lens_choice and lens_choice[0] else None
+        cart.lens_discount_price=lens_choice[0].discount_price if lens_choice and lens_choice[0] else None
+        cart.lens_index_id=cart.lens_product_id=cart.lens_variant_id=None
+        cart.configuration_required=False
         cart.variant_id=(await resolve_variant(s,product,body.variant_id or cart.variant_id)).id
-        cart.quantity,cart.lens_index_id=body.quantity,body.lens_index_id
-        if body.replace_lens_product: cart.lens_product_id=cart.lens_variant_id=None
+        cart.quantity=body.quantity
         prescription=await save_prescription(s,user.user_id,body.prescription)
         cart.prescription_id=prescription.id if prescription else None
         selection=await s.get(m.CartTinting,cart.id)
@@ -101,7 +99,7 @@ async def select_tinting(cart_item_id: str, body: TintingSelection, user: User =
             if product is None or not eligible(product):
                 raise HTTPException(422, 'Tinting hanya tersedia untuk produk Frame, Lensa, dan Paket')
             from mysql.product_lenses import tinting_allowed
-            if not await tinting_allowed(s, product, cart.lens_type_id, cart.lens_index_id):
+            if not await tinting_allowed(s, product, cart.lens_type_id):
                 raise HTTPException(422, 'Tinting tidak diaktifkan pada Jenis Lensa ini')
             value = await catalog(s, lock=True)
             color = next((item for item in value['items'] if item['id'] == body.tinting_id), None)
