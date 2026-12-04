@@ -1959,3 +1959,32 @@ dijalankan. Dua tes keamanan symlink tidak dapat selesai karena Windows
 menolak hak pembuatan symlink (`WinError 1314`), termasuk setelah percobaan di
 luar sandbox. Pengujian fitur menggunakan database SQLite terisolasi; DDL
 MySQL diverifikasi melalui ekspor Alembic dan pemeriksaan struktur/guard.
+
+## Peringatan kompilasi frontend — 4 Desember 2026
+
+`Compiled with warnings` dan `webpack compiled with 2 warnings` menunjukkan
+kompilasi selesai. Pesan `Critical dependency` dan source map MediaPipe yang
+tidak ditemukan berasal dari bundle Virtual Try-On. Konfigurasi CRACO sekarang
+mengecualikan bundle SDK tersebut dari source-map-loader dan menonaktifkan
+peringatan import URL dinamis hanya pada bundle itu. Source map dan warning
+modul aplikasi lainnya tetap berlaku.
+
+Peringatan `DEP_WEBPACK_COMPILATION_ASSETS` berasal dari plugin visual editor
+Emergent yang menulis asset pada hook lama. Editor sekarang nonaktif pada
+`npm start`/PM2 biasa dan dapat diaktifkan untuk pengembangan dengan
+`ENABLE_VISUAL_EDITS=true` di `frontend/.env`. Saat editor diaktifkan, plugin
+versi tersebut masih dapat mengeluarkan peringatan API Webpack lamanya.
+
+Setelah memperbarui kode server, jalankan dari root proyek:
+
+```bash
+pm2 restart ecosystem.config.js --only meow-frontend --update-env
+pm2 logs meow-frontend --lines 30 --nostream
+```
+
+Perubahan ini tidak memerlukan migrasi database atau restart backend.
+
+Validasi: build produksi menghasilkan `Compiled successfully`; 16 tes deteksi
+wajah, tracking, dan halaman Virtual Try-On lulus. Uji Webpack dengan bundle
+MediaPipe asli serta fixture source map yang hilang menghasilkan nol warning
+SDK, sementara dua warning pada fixture aplikasi tetap dilaporkan.

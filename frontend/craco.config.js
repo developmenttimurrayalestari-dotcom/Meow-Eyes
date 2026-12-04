@@ -9,7 +9,23 @@ const isDevServer = process.env.NODE_ENV !== "production" && process.env.NODE_EN
 // Environment variable overrides
 const config = {
   enableHealthCheck: process.env.ENABLE_HEALTH_CHECK === "true",
+  enableVisualEdits: process.env.ENABLE_VISUAL_EDITS === "true",
 };
+
+// MediaPipe's prebuilt bundle contains a runtime URL import and may reference
+// source maps omitted by its distribution. Keep these exceptions local to the
+// SDK; application modules retain normal source maps and dependency warnings.
+const visionBundle = /[\\/]node_modules[\\/]@mediapipe[\\/]tasks-vision[\\/]vision_bundle\.(?:mjs|cjs|js)$/;
+function excludeVisionSourceMaps(rules) {
+  for (const rule of rules || []) {
+    if (!rule || typeof rule !== "object") continue;
+    if (typeof rule.loader === "string" && /[\\/]source-map-loader[\\/]/.test(rule.loader)) {
+      rule.exclude = rule.exclude ? [rule.exclude, visionBundle] : visionBundle;
+    }
+    excludeVisionSourceMaps(rule.rules);
+    excludeVisionSourceMaps(rule.oneOf);
+  }
+}
 
 // Conditionally load health check modules only if enabled
 let WebpackHealthPlugin;
@@ -53,6 +69,8 @@ let webpackConfig = {
       '@': path.resolve(__dirname, 'src'),
     },
     configure: (webpackConfig) => {
+      excludeVisionSourceMaps(webpackConfig.module.rules);
+      webpackConfig.module.rules.push({ test: visionBundle, parser: { exprContextCritical: false } });
 
       // Add ignored patterns to reduce watched directories
         webpackConfig.watchOptions = {
@@ -97,8 +115,9 @@ webpackConfig.devServer = (devServerConfig) => {
   return devServerConfig;
 };
 
-// Wrap with visual edits (automatically adds babel plugin, dev server, and overlay in dev mode)
-if (isDevServer) {
+// Visual editing is optional and disabled for ordinary npm start / PM2 runs.
+// Set ENABLE_VISUAL_EDITS=true explicitly when using the development editor.
+if (isDevServer && config.enableVisualEdits) {
   try {
     const { withVisualEdits } = require("@emergentbase/visual-edits/craco");
     webpackConfig = withVisualEdits(webpackConfig);
