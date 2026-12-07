@@ -255,7 +255,7 @@ export default function CheckoutPage() {
           <Row label={"Voucher"} value={validPreview ? `−${formatIDR(preview.voucher_discount)}` : "—"} />
           <Row label={"Poin"} value={validPreview ? `−${formatIDR(preview.points_discount)}` : "—"} />
           <Row label={"Reward Roulette"} value={validPreview ? `−${formatIDR(preview.roulette_discount)}` : "—"} />
-          <Row label={`Ongkir${preview?.free_shipping ? " (GRATIS)" : ""}`} value={validPreview ? formatIDR(preview.shipping?.cost ?? preview.shipping_cost) : "—"} />
+          <Row label={`Ongkir${validPreview && preview?.free_shipping && Number(preview.shipping?.cost ?? preview.shipping_cost) === 0 ? " (GRATIS)" : ""}`} value={validPreview ? formatIDR(preview.shipping?.cost ?? preview.shipping_cost) : "—"} />
           <div className="border-t pt-3 mt-3 flex justify-between"><span className="font-bold">{"Total"}</span><span className="font-heading font-black text-xl text-meow-salmon" data-testid="checkout-total"><span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{previewLoading ? "Menghitung…" : validPreview ? formatIDR(preview.total) : "—"}</span></span></div>
         </div>
         {previewError && <p role="alert" className="text-sm text-red-600 mt-3">{previewError}</p>}

@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {api,apiError,formatIDR} from '../lib/api';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from './ui/dialog';
+import {voucherLimitText} from '../lib/vouchers';
 
 export const voucherKind=row=>row.discount_type==='free_shipping'?'free_shipping':row.voucher_type||'discount';
 const names={discount:'Diskon',cashback:'Cashback Poin',free_shipping:'Gratis Ongkir'};
@@ -29,6 +30,7 @@ export default function CheckoutVouchers({selectedIds,selected,onChange,disabled
     {error&&<p role="alert" className="text-red-700 text-sm">{error}</p>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl"><DialogTitle>Pilih Voucher</DialogTitle><DialogDescription>Maksimal satu voucher per jenis. Persyaratan diperiksa kembali saat membuat pesanan.</DialogDescription>
       {rows.map(row=><article key={row.id} className={`border p-4 rounded-xl space-y-2 ${row.eligible?'':'bg-gray-100 text-gray-500'}`}><h3 className="font-bold">{row.code} · {names[voucherKind(row)]}</h3><p className="text-sm">{row.name}</p><p className="text-sm">{voucherKind(row)==='free_shipping'?'Gratis ongkir':`${voucherKind(row)==='cashback'?'Cashback':'Potongan'} ${row.discount_type==='percent'?`${row.discount_value}%`:formatIDR(row.discount_value)}`}</p><p className="text-xs">Minimum belanja {formatIDR(row.min_purchase)} · Berlaku hingga {new Date(row.end_at).toLocaleDateString('id-ID')}</p>
+        <p className="text-xs font-semibold">{voucherLimitText(row)}</p>
         {!row.eligible&&<p className="text-xs">{row.eligibility_reason}</p>}
         <button type="button" className="btn-secondary text-sm disabled:opacity-40" disabled={!row.eligible||disabled||selected.some(item=>voucherKind(item)===voucherKind(row))} onClick={()=>apply(row)}>{selected.some(item=>voucherKind(item)===voucherKind(row))?'Jenis ini sudah dipakai':'Pakai Voucher'}</button>
       </article>)}{!rows.length&&<p>Belum ada voucher aktif.</p>}

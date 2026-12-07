@@ -3,6 +3,7 @@ import { api, apiError, formatIDR } from "../lib/api";
 import { Link } from 'react-router-dom';
 import { Ticket, Copy } from "lucide-react";
 import { toast } from "sonner";
+import { voucherLimitText } from '../lib/vouchers';
 
 const VouchersPage = () => {
 
@@ -41,6 +42,7 @@ const VouchersPage = () => {
 
                 {" · Min "}<span className="conveythis-no-translate notranslate" translate="no" data-conveythis-private="">{formatIDR(v.min_purchase || 0)}</span>
               </p>
+              <p className="text-xs text-meow-gray mt-1">{voucherLimitText(v)}</p>
               <p className="text-xs text-meow-gray mt-1">{"Berlaku s/d "}{v.end_at.slice(0, 10)}</p>
               {v.voucher_type==='cashback'&&<p className="text-xs text-meow-gray">Poin diterima setelah pesanan selesai · {v.cashback_expiry_days?`Berlaku ${v.cashback_expiry_days} hari`:'Berlaku selamanya'}</p>}
             </div>

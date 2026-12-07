@@ -40,6 +40,17 @@ async function mountCheckout(selected = ["cart-owned"]) {
   await flush(); await flush();
 }
 
+test.each([10000,0])('shipping voucher only labels a zero remaining fare as free: %s', async remaining => {
+  const previous = api.post.getMockImplementation();
+  api.post.mockImplementation((url, body) => url === '/checkout/preview'
+    ? Promise.resolve({data:{subtotal:100000,total:100000+remaining,free_shipping:true,
+        shipping_discount:20000-remaining,shipping:{cost:remaining}}}) : previous(url, body));
+  await mountCheckout();
+  expect(host.textContent.includes('Ongkir (GRATIS)')).toBe(remaining === 0);
+  expect(host.textContent).toContain('Potongan Ongkir');
+  expect(host.querySelector('[data-testid=checkout-total]').textContent).toBe(`Rp ${100000+remaining}`);
+});
+
 test('selecting a shipping type updates the exact quote and authoritative checkout total',async()=>{
   const regular={...quote,service_type:'regular'};
   const cargo={...quote,quote_id:'cargo-quote',service_type:'cargo',courier_code:'JTC',service_code:'FT',service_label:'Fast Track',cost:36000};

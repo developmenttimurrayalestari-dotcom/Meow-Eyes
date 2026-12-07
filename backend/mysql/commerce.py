@@ -437,11 +437,22 @@ def voucher_amount(voucher: m.Voucher, subtotal: Decimal) -> tuple[Decimal, bool
     discount = ZERO
     if voucher.discount_type == "percent":
         discount = money(subtotal * voucher.discount_value / 100)
-        if voucher.max_discount is not None:
-            discount = min(discount, voucher.max_discount)
     elif voucher.discount_type == "nominal":
         discount = voucher.discount_value
+    if voucher.max_discount is not None:
+        discount = min(discount, voucher.max_discount)
     return min(subtotal, money(discount)), voucher.discount_type == "free_shipping"
+
+
+def shipping_benefit_discount(shipping_cost, vouchers, roulette=None):
+    """Cap shipping vouchers at their configured limit and the actual fare."""
+    if roulette is not None and roulette.reward_type == 'free_shipping':
+        return shipping_cost
+    voucher = next((row for row in vouchers if row.discount_type == 'free_shipping'), None)
+    if voucher is None:
+        return ZERO
+    cap = voucher.max_discount
+    return money(max(ZERO, min(shipping_cost, cap))) if cap is not None else shipping_cost
 
 
 async def checkout_benefits(s, user, req, subtotal, flash_sale_exclusive, *, lock=False):
@@ -501,7 +512,7 @@ async def checkout_quote(s: AsyncSession, user: m.User, req: Any, *, lock: bool 
     original_shipping_cost=shipping_cost
     if free_shipping:
         if mode == 'cod': raise HTTPException(422, 'Promo gratis ongkir belum mendukung COD. Pilih pembayaran online.')
-        shipping_cost = ZERO
+        shipping_cost -= shipping_benefit_discount(shipping_cost, vouchers, roulette)
     total = money(subtotal - voucher_discount - roulette_discount - points_discount + shipping_cost)
     if mode == 'cod':
         total = total.quantize(Decimal('1'), rounding=ROUND_HALF_UP).quantize(Decimal('.01'))
