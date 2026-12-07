@@ -10,6 +10,7 @@ import MainLayout from "./components/Layout/MainLayout";
 import AdminLayout from "./components/Layout/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AuthCallback from "./components/AuthCallback";
+import FacebookRedirectCallback from "./components/FacebookRedirectCallback";
 
 import HomePage from "./pages/HomePage";
 import PasswordResetPage from "./pages/PasswordResetPage";
@@ -79,6 +80,7 @@ function AppRouter() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="/auth/facebook/callback" element={<FacebookRedirectCallback />} />
       <Route path="/setup-password" element={<ProtectedRoute><SetupPasswordPage /></ProtectedRoute>} />
       <Route path="/setup-pin" element={<ProtectedRoute><SetupPinPage /></ProtectedRoute>} />
 

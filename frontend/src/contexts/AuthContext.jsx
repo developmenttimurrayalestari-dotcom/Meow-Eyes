@@ -17,7 +17,7 @@ export const AuthProvider = ({ children }) => {
 
   const fetchMe = useCallback(async () => {
     try {
-      const { data } = await api.get("/auth/me");
+      const { data } = await api.get("/auth/me", { timeout: 15000 });
       setUser(data.user);
       return data.user;
     } catch {

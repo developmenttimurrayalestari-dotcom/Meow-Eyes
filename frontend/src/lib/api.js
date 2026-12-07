@@ -5,7 +5,9 @@ const BACKEND_URL = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, ""
 export const API_BASE = `${BACKEND_URL}/api`;
 
 export const api = axios.create({
-  baseURL: API_BASE
+  baseURL: API_BASE,
+  // OAuth redirect login returns a secure httpOnly session cookie.
+  withCredentials: true
 });
 
 // Attach token from localStorage as Bearer (fallback to httpOnly cookie)

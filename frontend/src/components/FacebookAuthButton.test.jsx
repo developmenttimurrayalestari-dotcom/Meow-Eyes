@@ -3,18 +3,55 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import FacebookAuthButton from './FacebookAuthButton';
 import { api } from '../lib/api';
-import { loadFacebookIdentity } from '../lib/facebookIdentity';
+import { loadFacebookIdentity, navigateToFacebook } from '../lib/facebookIdentity';
 const mockLogin = jest.fn();
 jest.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ loginWithFacebook: mockLogin }) }));
-jest.mock('../lib/api', () => ({ api: { get: jest.fn() }, apiError: (error, fallback) => error.response?.data?.detail || fallback }));
-jest.mock('../lib/facebookIdentity', () => ({ loadFacebookIdentity: jest.fn() }));
+jest.mock('../lib/api', () => ({ api: { get: jest.fn(), post: jest.fn() }, apiError: (error, fallback) => error.response?.data?.detail || fallback }));
+jest.mock('../lib/facebookIdentity', () => ({ loadFacebookIdentity: jest.fn(), navigateToFacebook: jest.fn() }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn() } }));
 let host, root, sdk;
 beforeEach(() => {
   jest.clearAllMocks(); sdk = { init: jest.fn(), login: jest.fn() };
+  sessionStorage.clear();
   api.get.mockResolvedValue({ data: { enabled: true, app_id: '12345', version: 'v27.0' } });
   loadFacebookIdentity.mockResolvedValue(sdk); mockLogin.mockResolvedValue({ name: 'Facebook Customer', has_pin: true });
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+});
+
+test('redirect alternative abandons a blocked popup and preserves checkout return', async () => {
+  api.post.mockResolvedValue({data:{authorization_url:'https://www.facebook.com/v27.0/dialog/oauth?state=example'}});
+  await mount();await click();const stale=sdk.login.mock.calls[0][0];
+  await act(async()=>host.querySelector('[data-testid=facebook-redirect-btn]').click());
+  expect(api.post).toHaveBeenCalledWith('/auth/facebook/redirect/start',{referral_code:null},expect.objectContaining({withCredentials:true,timeout:15000}));
+  expect(navigateToFacebook).toHaveBeenCalledWith('https://www.facebook.com/v27.0/dialog/oauth?state=example');
+  expect(JSON.parse(sessionStorage.getItem('meow_post_auth_return')).path).toBe('/orders');
+  await act(async()=>stale({authResponse:{accessToken:'late-token'}}));
+  expect(mockLogin).not.toHaveBeenCalled();
+});
+
+test('redirect works when SDK loading fails and errors permit another attempt',async()=>{
+  loadFacebookIdentity.mockRejectedValueOnce(new Error('SDK blocked'));
+  api.post.mockRejectedValueOnce({response:{data:{detail:'Atur PUBLIC_FRONTEND_URL'}}});
+  await mount();
+  await act(async()=>host.querySelector('[data-testid=facebook-redirect-btn]').click());
+  expect(host.querySelector('[role=alert]').textContent).toBe('Atur PUBLIC_FRONTEND_URL');
+  expect(navigateToFacebook).not.toHaveBeenCalled();
+  expect(host.querySelector('[data-testid=facebook-redirect-btn]').disabled).toBe(false);
+});
+
+test('redirect cannot start twice or be replaced by late SDK readiness',async()=>{
+  let sdkReady,requestDone;
+  loadFacebookIdentity.mockImplementationOnce(()=>new Promise(resolve=>{sdkReady=resolve;}));
+  api.post.mockImplementationOnce(()=>new Promise(resolve=>{requestDone=resolve;}));
+  await mount();
+  await act(async()=>{
+    const button=host.querySelector('[data-testid=facebook-redirect-btn]');button.click();button.click();
+  });
+  expect(api.post).toHaveBeenCalledTimes(1);
+  await act(async()=>sdkReady(sdk));
+  expect(host.querySelector('[data-testid=facebook-login-btn]').textContent).toContain('Mengarahkan');
+  await act(async()=>requestDone({data:{authorization_url:'https://www.facebook.com/v27.0/dialog/oauth?state=example'}}));
+  expect(navigateToFacebook).toHaveBeenCalledTimes(1);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); jest.useRealTimers(); });
 async function mount() {

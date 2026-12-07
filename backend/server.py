@@ -35,6 +35,10 @@ from models import User  # noqa: E402
 logging.basicConfig(level=logging.INFO,
                     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("meow")
+from facebook_oauth import CallbackAccessFilter
+access_logger = logging.getLogger('uvicorn.access')
+if not any(isinstance(item, CallbackAccessFilter) for item in access_logger.filters):
+    access_logger.addFilter(CallbackAccessFilter())
 
 
 @asynccontextmanager

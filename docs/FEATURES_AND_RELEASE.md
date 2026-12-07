@@ -152,9 +152,10 @@ Konfigurasi pemilik toko pada [Meta for Developers](https://developers.facebook.
    URL kebijakan privasi dan petunjuk penghapusan data yang sudah dipublikasikan
    dari CMS. Gunakan domain yang benar-benar dipakai website.
 2. Aktifkan Facebook Login untuk web dan **Login with JavaScript SDK**, lalu isi
-   **Allowed Domains for JavaScript SDK** dengan domain website. Flow ini memakai
-   popup `FB.login` dan callback JavaScript pada halaman login/registrasi. Jangan
-   mengisi endpoint callback backend yang tidak ada pada aplikasi ini.
+   **Allowed Domains for JavaScript SDK** dengan domain website. Tombol utama memakai
+   popup `FB.login` dan callback JavaScript pada halaman login/registrasi. Untuk
+   alternatif **Lanjutkan tanpa popup**, tambahkan callback backend
+   `https://meoweyes.com/api/auth/facebook/callback` ke **Valid OAuth Redirect URIs**.
 3. Salin App ID dan App Secret ke konfigurasi **backend saja**:
 
    ```dotenv
@@ -197,6 +198,45 @@ meskipun Meta tidak mengembalikan email lagi. Email yang sudah terdaftar melalui
 metode lain tidak digabung otomatis: pelanggan menggunakan metode akun lamanya.
 Akun nonaktif tetap ditolak. Mengubah App ID dapat mengubah namespace identitas
 Facebook; evaluasi pemetaan akun sebelum mengganti aplikasi Meta.
+
+#### Alternatif Facebook tanpa popup
+
+Jika SDK sudah dimuat tetapi popup tidak terbuka, pelanggan dapat menekan
+**Lanjutkan tanpa popup** pada login/registrasi, termasuk ketika SDK diblokir atau
+gagal dimuat. Browser membuka halaman Facebook di tab yang sama. Setelah kembali,
+pelanggan tetap menyelesaikan password dan PIN sebelum menuju checkout/tujuan awal.
+
+Konfigurasi backend production:
+
+```dotenv
+PUBLIC_FRONTEND_URL=https://meoweyes.com
+FACEBOOK_REDIRECT_URI=https://meoweyes.com/api/auth/facebook/callback
+```
+
+`FACEBOOK_REDIRECT_URI` boleh kosong jika API diproksikan di origin frontend yang
+sama; default-nya `PUBLIC_FRONTEND_URL` ditambah `/api/auth/facebook/callback`.
+Jika API memakai domain terpisah, isi URL HTTPS API sebenarnya dengan path yang
+sama, lalu pastikan CORS mengizinkan origin frontend beserta cookie. Nilai callback
+ini harus sama persis dengan entri **Redirect URI OAuth Valid** di dashboard Meta.
+Alamat `/auth/facebook/callback` tanpa `/api` adalah halaman hasil di frontend,
+bukan URL yang didaftarkan untuk pertukaran kode oleh Meta.
+
+Upload kode backend/frontend terbaru, restart `meow-backend`, kemudian rebuild
+frontend statis atau restart `meow-frontend` jika masih menggunakan development
+server. Perubahan ini tidak membutuhkan migrasi database. Menambah URL di Meta
+tidak menggantikan pemasangan kode callback baru.
+
+Alur server menggunakan authorization code, state acak dalam cookie Secure/HttpOnly
+bertanda tangan dengan masa berlaku 10 menit, serta pemeriksaan origin saat mulai
+login. Kode ditukar dengan token hanya di backend, kemudian identitas diverifikasi
+dengan pemeriksaan yang sama seperti login SDK. Token Meta dan token sesi tidak
+dimasukkan ke URL hasil; browser menerima cookie sesi HttpOnly. Cookie state dihapus
+setelah callback. Query callback disamarkan pada access log Uvicorn. Hindari
+pencatatan query callback OAuth pada access log proxy
+karena query tersebut memuat authorization code sementara. Pengiriman email dan
+reward dilakukan sesudah respons callback, sehingga SMTP tidak menahan navigasi.
+
+Pola redirect mengikuti [panduan resmi Facebook Login](https://developers.facebook.com/documentation/facebook-login/guides/advanced/manual-flow).
 
 Untuk memeriksa apakah App ID/App Secret diterima Meta tanpa menampilkan nilai
 rahasia atau token, jalankan dari direktori `backend` setelah kode diperbarui:

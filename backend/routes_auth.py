@@ -1,6 +1,7 @@
 """Authentication routes backed by relational users, permissions and sessions."""
 from __future__ import annotations
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +18,7 @@ from facebook_identity import facebook_config, verify_facebook_token
 from models import FacebookLoginRequest, PasswordSetupRequest, PasswordChangeRequest
 from auth import authenticated_user, token_digest
 from mysql import customer_growth as growth
+import facebook_oauth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -122,10 +124,7 @@ async def get_facebook_config(response: Response):
     return facebook_config()
 
 
-@router.post('/facebook')
-async def facebook_login(req: FacebookLoginRequest, request: Request, response: Response):
-    require_google_origin(request)
-    identity = await run_in_threadpool(verify_facebook_token, req.access_token)
+async def _facebook_account(identity, referral_code=None):
     try:
         async with session_scope() as session:
             row = await session.scalar(select(SQLUser).where(SQLUser.facebook_subject == identity['subject']).with_for_update())
@@ -138,18 +137,81 @@ async def facebook_login(req: FacebookLoginRequest, request: Request, response: 
                     picture=identity['picture'], facebook_subject=identity['subject'], provider='facebook')
                 session.add(row)
                 await session.flush()
-                await growth.attach_referral(session, row, req.referral_code)
+                await growth.attach_referral(session, row, referral_code)
             if row.is_active is False: raise HTTPException(403, 'Akun dinonaktifkan')
             await session.flush()
             token, _ = await create_session(row.user_id, session)
             user = User(**await user_dict(session, row))
     except IntegrityError:
         raise HTTPException(409, 'Akun sedang diperbarui. Silakan coba masuk kembali.') from None
+    return token, user
+
+
+@router.post('/facebook')
+async def facebook_login(req: FacebookLoginRequest, request: Request, response: Response):
+    require_google_origin(request)
+    identity = await run_in_threadpool(verify_facebook_token, req.access_token)
+    token, user = await _facebook_account(identity, req.referral_code)
     response.headers['Cache-Control'] = 'no-store'
     _set_cookie(response, token)
     await growth.request_verification(user.user_id, optional=True)
     await growth.deliver_rewards()
     return {'token': token, 'user': public_user(user).model_dump()}
+
+
+class FacebookRedirectStart(BaseModel):
+    model_config = {'extra': 'forbid'}
+    referral_code: str | None = Field(default=None, max_length=32, pattern=r'^[A-Za-z0-9]+$')
+
+
+@router.post('/facebook/redirect/start')
+async def facebook_redirect_start(req: FacebookRedirectStart, request: Request, response: Response):
+    require_google_origin(request)
+    url, cookie = facebook_oauth.begin(req.referral_code)
+    response.headers['Cache-Control'] = 'no-store'
+    response.set_cookie(facebook_oauth.COOKIE, cookie, secure=True, httponly=True,
+                        samesite='lax', path='/', max_age=facebook_oauth.TTL)
+    return {'authorization_url': url}
+
+
+async def _facebook_followup(user_id):
+    # A slow SMTP server must not hold up the redirect after login succeeded.
+    import logging
+    for task in (lambda: growth.request_verification(user_id, optional=True), growth.deliver_rewards):
+        try:
+            await task()
+        except Exception:
+            logging.getLogger('meow.auth').warning('Facebook post-login task could not complete')
+
+
+@router.get('/facebook/callback')
+async def facebook_redirect_callback(request: Request, background: BackgroundTasks,
+        code: str = Query(default='', max_length=8192), state: str = Query(default='', max_length=128),
+        error: str = Query(default='', max_length=128)):
+    _, frontend, _ = facebook_oauth.settings()
+    result = 'failed'
+    token = None
+    try:
+        payload = facebook_oauth.validate_state(request.cookies.get(facebook_oauth.COOKIE), state)
+        if error:
+            result = 'cancelled'
+        elif not code:
+            result = 'failed'
+        else:
+            identity = await run_in_threadpool(facebook_oauth.exchange_code, code, payload['redirect_uri'])
+            token, user = await _facebook_account(identity, payload.get('referral_code'))
+            result = 'success'
+            background.add_task(_facebook_followup, user.user_id)
+    except HTTPException as exc:
+        result = {400: 'expired', 401: 'failed', 403: 'inactive', 409: 'existing_account',
+                  422: 'email_required', 503: 'unavailable'}.get(exc.status_code, 'failed')
+    response = RedirectResponse(frontend + '/auth/facebook/callback?result=' + result, status_code=303)
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.delete_cookie(facebook_oauth.COOKIE, path='/', secure=True, httponly=True, samesite='lax')
+    if token:
+        _set_cookie(response, token)
+    return response
 
 
 @router.get("/google/config")

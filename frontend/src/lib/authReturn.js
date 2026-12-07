@@ -5,7 +5,7 @@ export function safeLocalReturn(value, fallback = "/") {
     const target = new URL(value, window.location.origin);
     if (target.origin !== window.location.origin || target.username || target.password) return fallback;
     const decoded = decodeURIComponent(target.pathname);
-    if (/^\/[\\/]/.test(decoded) || /[\\\u0000-\u001f\u007f]/.test(decoded) || ["/login", "/register", "/auth/callback", "/setup-password", "/setup-pin"].includes(target.pathname.replace(/\/$/, ""))) return fallback;
+    if (/^\/[\\/]/.test(decoded) || /[\\\u0000-\u001f\u007f]/.test(decoded) || ["/login", "/register", "/auth/callback", "/auth/facebook/callback", "/setup-password", "/setup-pin"].includes(target.pathname.replace(/\/$/, ""))) return fallback;
     return target.pathname + target.search + target.hash;
   } catch { return fallback; }
 }

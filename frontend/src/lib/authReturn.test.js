@@ -16,7 +16,7 @@ test.each(['google', 'facebook'])('social %s accounts complete password and PIN 
 });
 
 test("only local safe returns survive sign-in, including encoded URL attacks", () => {
-  for (const unsafe of ["https://outside.test", "//outside.test/x", "/\\outside.test", "/%2foutside.test", "/%5coutside.test", "/\noutside", "/login", "/register/", "/auth/callback", "javascript:alert(1)"]) {
+  for (const unsafe of ["https://outside.test", "//outside.test/x", "/\\outside.test", "/%2foutside.test", "/%5coutside.test", "/\noutside", "/login", "/register/", "/auth/callback", "/auth/facebook/callback?result=success", "javascript:alert(1)"]) {
     expect(safeLocalReturn(unsafe)).toBe("/");
   }
   expect(safeLocalReturn("/meowsurement/?product_id=frame-1&variant_id=v2")).toBe("/meowsurement/?product_id=frame-1&variant_id=v2");
