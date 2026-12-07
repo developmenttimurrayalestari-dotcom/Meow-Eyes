@@ -16,7 +16,7 @@ beforeEach(() => {
   loadFacebookIdentity.mockResolvedValue(sdk); mockLogin.mockResolvedValue({ name: 'Facebook Customer', has_pin: true });
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); jest.useRealTimers(); });
 async function mount() {
   await act(async () => root.render(<MemoryRouter initialEntries={['/login']}><Routes>
     <Route path="/login" element={<FacebookAuthButton returnTo="/orders" />} />
@@ -31,7 +31,7 @@ test('Facebook SDK starts from a click, exchanges only its token, and preserves 
   await click(); expect(sdk.login.mock.calls[0][1].scope).toBe('public_profile,email');
   expect(sdk.login.mock.calls[0][1].auth_type).toBe('rerequest');
   await act(async () => sdk.login.mock.calls[0][0]({ authResponse: { accessToken: 'user-token', userID: 'untrusted-id' } }));
-  expect(mockLogin).toHaveBeenCalledWith('user-token'); expect(host.textContent).toBe('Orders');
+  expect(mockLogin).toHaveBeenCalledWith('user-token', {signal:expect.any(AbortSignal)}); expect(host.textContent).toBe('Orders');
 });
 
 test('new Facebook customers still set up a PIN', async () => {
@@ -63,4 +63,42 @@ test('SDK load errors offer retry and stale callbacks do not sign in', async () 
   await act(async () => root.render(<p>Other page</p>));
   await act(async () => callback({ authResponse: { accessToken: 'stale-token' } }));
   expect(mockLogin).not.toHaveBeenCalled();
+});
+
+test('a missing popup callback times out and late callbacks cannot sign in during a retry', async () => {
+  jest.useFakeTimers(); await mount(); await click();
+  expect(host.textContent).toContain('Selesaikan login di popup Facebook');
+  const stale = sdk.login.mock.calls[0][0];
+  await act(async () => jest.advanceTimersByTime(120000));
+  expect(host.querySelector('button').disabled).toBe(false);
+  expect(host.querySelector('[role=alert]').textContent).toContain('popup');
+  await click();
+  await act(async () => stale({authResponse:{accessToken:'old-token'}}));
+  expect(mockLogin).not.toHaveBeenCalled();
+  await act(async () => sdk.login.mock.calls[1][0]({authResponse:{accessToken:'new-token'}}));
+  expect(host.textContent).toBe('Orders');
+});
+
+test('pending backend verification is aborted and late success cannot navigate', async () => {
+  jest.useFakeTimers();let finish;
+  mockLogin.mockImplementationOnce(() => new Promise(resolve => {finish=resolve;}));
+  await mount();await click();
+  await act(async () => sdk.login.mock.calls[0][0]({authResponse:{accessToken:'token'}}));
+  expect(host.textContent).toContain('Memverifikasi akun Facebook');
+  const signal=mockLogin.mock.calls[0][1].signal;
+  await act(async () => jest.advanceTimersByTime(45000));
+  expect(signal.aborted).toBe(true);
+  expect(host.querySelector('button').disabled).toBe(false);
+  expect(host.querySelector('[role=alert]').textContent).toContain('terlalu lama');
+  await act(async () => finish({name:'Late',has_pin:true}));
+  expect(host.textContent).not.toBe('Orders');
+});
+
+test('unmount aborts pending verification', async () => {
+  mockLogin.mockImplementationOnce(() => new Promise(() => {}));
+  await mount();await click();
+  await act(async () => sdk.login.mock.calls[0][0]({authResponse:{accessToken:'token'}}));
+  const signal=mockLogin.mock.calls[0][1].signal;
+  await act(async () => root.render(<p>Other page</p>));
+  expect(signal.aborted).toBe(true);
 });

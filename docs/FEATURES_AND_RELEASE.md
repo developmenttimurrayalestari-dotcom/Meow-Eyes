@@ -198,6 +198,23 @@ metode lain tidak digabung otomatis: pelanggan menggunakan metode akun lamanya.
 Akun nonaktif tetap ditolak. Mengubah App ID dapat mengubah namespace identitas
 Facebook; evaluasi pemetaan akun sebelum mengganti aplikasi Meta.
 
+Untuk memeriksa apakah App ID/App Secret diterima Meta tanpa menampilkan nilai
+rahasia atau token, jalankan dari direktori `backend` setelah kode diperbarui:
+
+```bash
+.venv_backend/bin/python -m check_facebook --check-auth --pid "$(pm2 pid meow-backend)"
+```
+
+Di Windows gunakan `.venv_backend\Scripts\python.exe -m check_facebook --check-auth`
+tanpa `--pid`. Pemeriksaan tanpa `--check-auth` hanya membaca konfigurasi lokal.
+`configured: true` tidak membuktikan kredensial valid; hasil
+`authentication.credentials.ok` menyatakan pasangan App ID/Secret diterima Meta,
+sedangkan `authentication.graph_api.ok` memeriksa panggilan Graph API dan identitas
+aplikasi. Pengujian ini tidak membuktikan bahwa domain SDK, izin, maupun status
+penerbitan sudah benar. Respons provider, App Secret, dan access token tidak
+dicetak. Flag `--pid` membandingkan environment awal proses Linux dengan file
+saat ini; perubahan file tetap memerlukan restart agar dipakai proses berjalan.
+
 Uji lokal menggunakan SDK/token response Meta tiruan dan database terisolasi;
 login/consent Facebook nyata memerlukan App ID, App Secret, dan domain HTTPS
 milik toko yang sudah dikonfigurasi. Referensi resmi:

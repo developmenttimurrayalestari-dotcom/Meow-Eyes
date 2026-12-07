@@ -75,9 +75,10 @@ export const AuthProvider = ({ children }) => {
     clearReferral();
     return data.user;
   };
-  const loginWithFacebook = async (access_token) => {
+  const loginWithFacebook = async (access_token, { signal } = {}) => {
     const ref = referralCode();
-    const { data } = await api.post('/auth/facebook', { access_token, ...(ref ? { referral_code: ref } : {}) });
+    const { data } = await api.post('/auth/facebook', { access_token, ...(ref ? { referral_code: ref } : {}) }, { signal, timeout: 45000 });
+    if (signal?.aborted) throw new Error('Login Facebook dibatalkan. Silakan coba lagi.');
     if (data.token) setToken(data.token);
     setUser(data.user);
     clearReferral();
