@@ -1,9 +1,12 @@
 """Actual alpha outlines, variant selection and private-file boundaries."""
 import asyncio
+import hashlib
+import subprocess
 from PIL import Image,ImageDraw
 from database import read_session,session_scope
 from mysql import models as m
-from mysql.lens_frame import frame_artwork,trace_openings
+from mysql.lens_frame import frame_artwork,trace_openings,_read_image
+import mysql.lens_frame as lens_frame
 from tests_mysql.sql_helpers import isolated_database
 from tests_mysql.test_lens_preview import fixture
 
@@ -29,6 +32,39 @@ def test_alpha_trace_returns_two_distinct_ordered_lens_contours():
         assert points!=circle['openings'][eye]['points']
     assert trace_openings(Image.new('RGB',(100,50),'white')) is None
     assert trace_openings(Image.new('RGBA',(100,50))) is None
+
+
+def test_high_resolution_artwork_is_analyzed_without_changing_original_or_parent_pillow_settings(tmp_path):
+    path=tmp_path/'large.png'
+    image=artwork().resize((6400,3200),Image.Resampling.NEAREST)
+    image.save(path);image.close()
+    original=hashlib.sha256(path.read_bytes()).digest()
+    setting=Image.MAX_IMAGE_PIXELS
+    stat=path.stat()
+    result=_read_image(str(path),stat.st_mtime_ns,stat.st_size)
+    assert result and (result['width'],result['height'])==(640,320)
+    assert set(result['openings'])=={'R','L'}
+    assert hashlib.sha256(path.read_bytes()).digest()==original
+    assert Image.MAX_IMAGE_PIXELS==setting
+
+
+def test_decoder_timeout_can_be_retried_and_does_not_poison_cache(monkeypatch,tmp_path):
+    attempts=[]
+    def run(*args,**kwargs):
+        attempts.append(kwargs)
+        if len(attempts)==1:raise subprocess.TimeoutExpired('worker',20)
+        return subprocess.CompletedProcess('worker',0,stdout=b'null')
+    monkeypatch.setattr(lens_frame.subprocess,'run',run)
+    path=str(tmp_path/'retry.png')
+    assert _read_image(path,1,100) is None
+    assert _read_image(path,1,100) is None
+    assert len(attempts)==2 and attempts[0]['timeout']==20
+
+
+def test_invalid_artwork_falls_back_without_raising(tmp_path):
+    path=tmp_path/'broken.webp';path.write_bytes(b'not a webp')
+    stat=path.stat()
+    assert _read_image(str(path),stat.st_mtime_ns,stat.st_size) is None
 
 
 def test_preview_uses_published_artwork_for_its_selected_variant_and_does_not_read_private_files(tmp_path,monkeypatch):

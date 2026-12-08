@@ -6,6 +6,10 @@ from collections import deque
 from functools import lru_cache
 import math
 import os
+import json
+import subprocess
+import sys
+from threading import BoundedSemaphore
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
@@ -97,14 +101,28 @@ def trace_openings(image):
     return None
 
 
+_DECODE_SLOTS = BoundedSemaphore(2)
+
+
 @lru_cache(maxsize=24)
+def _read_cached_image(path,mtime,size):
+    # Decode outside the API process: relaxing pixel limits must not alter
+    # Pillow settings globally or let a stuck decoder hold the API indefinitely.
+    if not _DECODE_SLOTS.acquire(timeout=20):raise TimeoutError
+    try:
+        result=subprocess.run([sys.executable,'-m','mysql.lens_frame_worker',path],
+            cwd=str(Path(__file__).resolve().parents[1]),capture_output=True,timeout=20,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+        if result.returncode or len(result.stdout)>200_000:raise ValueError
+        return json.loads(result.stdout)
+    finally:
+        _DECODE_SLOTS.release()
+
+
 def _read_image(path,mtime,size):
     if size>8*1024*1024:return None
-    try:
-        with Image.open(path) as image:
-            if image.width*image.height>20_000_000:return None
-            return trace_openings(image)
-    except (OSError,ValueError,Image.DecompressionBombError):return None
+    try:return _read_cached_image(path,mtime,size)
+    except (OSError,ValueError,TimeoutError,subprocess.SubprocessError):return None
 
 
 async def _public_path(s,url):

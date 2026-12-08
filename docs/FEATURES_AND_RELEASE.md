@@ -2239,6 +2239,28 @@ tes backend). Build produksi dan app-shell offline berhasil. Audit 423
 kontrol form di 182 file tidak menemukan label yang hilang. Database pengujian
 SQLite terisolasi; migrasi belum dijalankan terhadap MySQL operasional.
 
+### Aset frame resolusi besar pada preview lensa
+
+Pembaca bentuk lensa tidak lagi menolak gambar berdasarkan batas 20 megapiksel.
+PNG/WebP beresolusi besar diproses dalam worker terpisah dan diperkecil sementara
+ke sisi maksimum 640 piksel untuk analisis batas lensa. Gambar sumber tidak
+ditulis ulang. Pengaturan batas piksel Pillow dinonaktifkan hanya di worker;
+proses API dan pemakai gambar lain tidak ikut berubah.
+
+Pembacaan tetap terbatas pada aset publik yang terdaftar, file maksimum 8 MB,
+dua decoder bersamaan per proses API, dan waktu eksekusi worker 20 detik.
+Worker Linux membatasi ruang alamat proses hingga 1 GB (atau batas sistem yang
+lebih rendah). File rusak atau proses yang tidak selesai tetap menghasilkan
+ilustrasi cadangan. Tidak ada cutoff megapiksel aplikasi, tetapi kapasitas
+decoder, RAM, format file, dan waktu pemrosesan tetap menentukan keberhasilan.
+Hasil analisis dicache mengikuti path, waktu modifikasi, dan ukuran file;
+kegagalan decoder sementara tidak disimpan ke cache.
+
+Validasi manual menggunakan aset WebP 5113 × 5113 dari customer: pembaca normal
+berhasil mendeteksi kedua lensa tanpa mengubah resolusi sumber. Pasang backend
+terbaru beserta `mysql/lens_frame_worker.py`, kemudian restart backend untuk
+menggunakan perubahan. Tidak memerlukan migrasi database atau upload ulang.
+
 ### Posisi tombol tinting pada detail produk
 
 Tombol **Pilih Tinting / Warna** tampil tepat di bawah Tambah ke Keranjang dan
