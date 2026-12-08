@@ -137,7 +137,8 @@ tidak ada downgrade atau penghapusan data untuk menonaktifkan fitur ini.
 ### Login Facebook langsung melalui Meta
 
 Tombol **Masuk dengan Facebook** tersedia pada `/login` dan `/register`. Browser
-memakai SDK resmi `https://connect.facebook.net/id_ID/sdk.js`; backend memeriksa
+langsung membuka Facebook pada tab yang sama melalui alur authorization code,
+tanpa memuat SDK atau membuka popup. Backend menukar kode lalu memeriksa
 token melalui `/debug_token`, memvalidasi App ID, user ID, masa berlaku token
 dan akses data, kemudian mengambil `/me` dengan `appsecret_proof`. Identitas
 lokal diikat ke `users.facebook_subject` yang unik, bukan ID/nama/email yang
@@ -151,10 +152,7 @@ Konfigurasi pemilik toko pada [Meta for Developers](https://developers.facebook.
    Lengkapi App Domains (`meoweyes.com`), Website URL HTTPS, email dukungan,
    URL kebijakan privasi dan petunjuk penghapusan data yang sudah dipublikasikan
    dari CMS. Gunakan domain yang benar-benar dipakai website.
-2. Aktifkan Facebook Login untuk web dan **Login with JavaScript SDK**, lalu isi
-   **Allowed Domains for JavaScript SDK** dengan domain website. Tombol utama memakai
-   popup `FB.login` dan callback JavaScript pada halaman login/registrasi. Untuk
-   alternatif **Lanjutkan tanpa popup**, tambahkan callback backend
+2. Aktifkan Facebook Login untuk web, lalu tambahkan callback backend
    `https://meoweyes.com/api/auth/facebook/callback` ke **Valid OAuth Redirect URIs**.
 3. Salin App ID dan App Secret ke konfigurasi **backend saja**:
 
@@ -199,11 +197,11 @@ metode lain tidak digabung otomatis: pelanggan menggunakan metode akun lamanya.
 Akun nonaktif tetap ditolak. Mengubah App ID dapat mengubah namespace identitas
 Facebook; evaluasi pemetaan akun sebelum mengganti aplikasi Meta.
 
-#### Alternatif Facebook tanpa popup
+#### Alur tombol Facebook tanpa popup
 
-Jika SDK sudah dimuat tetapi popup tidak terbuka, pelanggan dapat menekan
-**Lanjutkan tanpa popup** pada login/registrasi, termasuk ketika SDK diblokir atau
-gagal dimuat. Browser membuka halaman Facebook di tab yang sama. Setelah kembali,
+Tombol **Masuk dengan Facebook** langsung menggunakan alur yang sebelumnya ada
+pada **Lanjutkan tanpa popup**. Tombol alternatif terpisah telah dihapus dan SDK
+Facebook tidak lagi dimuat. Browser membuka halaman Facebook di tab yang sama. Setelah kembali,
 pelanggan tetap menyelesaikan password dan PIN sebelum menuju checkout/tujuan awal.
 
 Konfigurasi backend production:
