@@ -167,7 +167,7 @@ class FacebookRedirectStart(BaseModel):
 @router.post('/facebook/redirect/start')
 async def facebook_redirect_start(req: FacebookRedirectStart, request: Request, response: Response):
     require_google_origin(request)
-    url, cookie = facebook_oauth.begin(req.referral_code)
+    url, cookie = facebook_oauth.begin(req.referral_code, request.headers.get('origin'))
     response.headers['Cache-Control'] = 'no-store'
     response.set_cookie(facebook_oauth.COOKIE, cookie, secure=True, httponly=True,
                         samesite='lax', path='/', max_age=facebook_oauth.TTL)
@@ -193,6 +193,7 @@ async def facebook_redirect_callback(request: Request, background: BackgroundTas
     token = None
     try:
         payload = facebook_oauth.validate_state(request.cookies.get(facebook_oauth.COOKIE), state)
+        frontend=payload['frontend_origin']
         if error:
             result = 'cancelled'
         elif not code:

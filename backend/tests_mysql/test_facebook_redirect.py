@@ -62,6 +62,52 @@ def test_expired_state_rejected(monkeypatch):
     with pytest.raises(HTTPException):oauth.validate_state(cookie,state)
 
 
+def test_www_callback_uses_the_same_host_as_the_oauth_cookie(monkeypatch):
+    www='https://www.shop.example.test'
+    monkeypatch.setenv('CORS_ORIGINS',ORIGIN+','+www)
+    monkeypatch.setenv('FACEBOOK_REDIRECT_URI',ORIGIN+'/api/auth/facebook/callback')
+    url,cookie=oauth.begin(frontend_origin=www)
+    query=parse_qs(urlsplit(url).query)
+    assert query['redirect_uri']==[www+'/api/auth/facebook/callback']
+    payload=oauth.validate_state(cookie,query['state'][0])
+    assert payload['frontend_origin']==www
+    with pytest.raises(HTTPException):oauth.begin(frontend_origin='https://evil.test')
+    monkeypatch.setenv('FACEBOOK_REDIRECT_URI','https://api.example.test/api/auth/facebook/callback')
+    url,_=oauth.begin(frontend_origin=www)
+    assert parse_qs(urlsplit(url).query)['redirect_uri']==['https://api.example.test/api/auth/facebook/callback']
+
+
+def test_www_login_returns_to_www_after_success(monkeypatch):
+    www='https://www.shop.example.test'
+    monkeypatch.setenv('CORS_ORIGINS',ORIGIN+','+www)
+    monkeypatch.setenv('FACEBOOK_REDIRECT_URI',ORIGIN+'/api/auth/facebook/callback')
+    monkeypatch.setattr(oauth,'exchange_code',lambda *args:{'subject':'999','email':'www@example.com','name':'WWW','picture':None})
+    monkeypatch.setattr(growth,'request_verification',AsyncMock())
+    monkeypatch.setattr(growth,'deliver_rewards',AsyncMock())
+    async def run():
+        async with isolated_database():
+            app=FastAPI();app.include_router(router,prefix='/api')
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url=www) as client:
+                start=await client.post('/api/auth/facebook/redirect/start',json={},headers={'Origin':www})
+                assert start.status_code==200
+                state=parse_qs(urlsplit(start.json()['authorization_url']).query)['state'][0]
+                callback=await client.get('/api/auth/facebook/callback',params={'code':'CODE','state':state})
+                assert callback.headers['location']==www+'/auth/facebook/callback?result=success'
+                assert (await client.get('/api/auth/me')).status_code==200
+    asyncio.run(run())
+
+
+def test_www_can_also_be_the_configured_canonical_frontend(monkeypatch):
+    www='https://www.shop.example.test'
+    monkeypatch.setenv('PUBLIC_FRONTEND_URL',www)
+    monkeypatch.setenv('CORS_ORIGINS',ORIGIN+','+www)
+    monkeypatch.setenv('FACEBOOK_REDIRECT_URI',ORIGIN+'/api/auth/facebook/callback')
+    url,_=oauth.begin(frontend_origin=www)
+    assert parse_qs(urlsplit(url).query)['redirect_uri']==[www+'/api/auth/facebook/callback']
+    url,_=oauth.begin(frontend_origin=ORIGIN)
+    assert parse_qs(urlsplit(url).query)['redirect_uri']==[ORIGIN+'/api/auth/facebook/callback']
+
+
 @pytest.mark.parametrize('frontend', ['http://shop.example.test','https://shop.example.test/path',
                                     'https://user:password@shop.example.test','https://shop.example.test?next=evil'])
 def test_redirect_only_uses_configured_https_origins(monkeypatch, frontend):

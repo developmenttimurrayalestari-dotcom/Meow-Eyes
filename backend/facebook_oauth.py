@@ -31,7 +31,7 @@ class CallbackAccessFilter(logging.Filter):
         return True
 
 
-def settings():
+def settings(frontend_origin=None):
     config = facebook_config()
     if not config['enabled']:
         raise HTTPException(503, 'Login Facebook belum dikonfigurasi')
@@ -45,6 +45,19 @@ def settings():
     if (target.scheme != 'https' or not target.hostname or target.username or target.password
             or target.path != '/api/auth/facebook/callback' or target.query or target.fragment):
         raise HTTPException(503, 'FACEBOOK_REDIRECT_URI harus berupa URL HTTPS callback Facebook backend')
+    if frontend_origin is not None and frontend_origin != frontend:
+        allowed={value.strip().rstrip('/') for value in os.environ.get('CORS_ORIGINS','').split(',') if value.strip()}
+        origin=urlsplit(frontend_origin)
+        if (frontend_origin not in allowed or origin.scheme!=parsed.scheme or origin.port!=parsed.port
+                or (origin.hostname or '').removeprefix('www.')!=parsed.hostname.removeprefix('www.')
+                or origin.username or origin.password or origin.path or origin.query or origin.fragment):
+            raise HTTPException(400, 'Domain login Facebook tidak diizinkan')
+        frontend=frontend_origin
+    # A configured callback on either alias still belongs to this storefront.
+    # Keep its host consistent with the state cookie in either direction.
+    if (target.scheme==parsed.scheme and target.port==parsed.port
+            and target.hostname.removeprefix('www.')==parsed.hostname.removeprefix('www.')):
+        callback=frontend+target.path
     return config, frontend, callback
 
 
@@ -53,10 +66,11 @@ def signature(encoded):
     return hmac.new(key, b'meow-facebook-redirect-v1\0' + encoded.encode(), hashlib.sha256).hexdigest()
 
 
-def begin(referral_code=None):
-    config, _, callback = settings()
+def begin(referral_code=None, frontend_origin=None):
+    config, frontend, callback = settings(frontend_origin)
     state = secrets.token_urlsafe(32)
-    payload = {'nonce': state, 'issued': int(time.time()), 'redirect_uri': callback, 'referral_code': referral_code}
+    payload = {'nonce': state, 'issued': int(time.time()), 'redirect_uri': callback, 'referral_code': referral_code,
+               'frontend_origin':frontend}
     encoded = base64.urlsafe_b64encode(json.dumps(payload, separators=(',', ':')).encode()).decode().rstrip('=')
     cookie = encoded + '.' + signature(encoded)
     url = f"https://www.facebook.com/{config['version']}/dialog/oauth?" + urlencode({
@@ -66,7 +80,6 @@ def begin(referral_code=None):
 
 
 def validate_state(cookie, state):
-    _, _, callback = settings()
     try:
         if not cookie or len(cookie) > 2048 or not re.fullmatch(r'[A-Za-z0-9_-]{43}', state or ''):
             raise ValueError
@@ -74,12 +87,14 @@ def validate_state(cookie, state):
         if not hmac.compare_digest(signature(encoded), signed):
             raise ValueError
         payload = json.loads(base64.urlsafe_b64decode(encoded + '=' * (-len(encoded) % 4)))
+        _, frontend, callback=settings(payload.get('frontend_origin'))
         issued = payload.get('issued')
         if (type(issued) is not int or not 0 <= time.time() - issued < TTL
                 or payload.get('redirect_uri') != callback
                 or not isinstance(payload.get('nonce'), str)
                 or not hmac.compare_digest(payload['nonce'], state)):
             raise ValueError
+        payload['frontend_origin']=frontend
         return payload
     except (ValueError, TypeError, AttributeError, UnicodeError):
         raise HTTPException(400, 'Sesi login Facebook tidak berlaku. Mulai login kembali.') from None

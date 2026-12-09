@@ -1,5 +1,6 @@
 /** Explicit read-only import actions. Never called at module import/boot. */
-const base = String(process.env.REACT_APP_BACKEND_URL || '').replace(/\/+$/, '');
+import { backendBaseUrl } from '../lib/backendUrl';
+const base = backendBaseUrl();
 async function request(path, authenticated = false) {
   if (!navigator.onLine) throw new Error('Pengambilan data Meow Eyes memerlukan koneksi. Data lokal tetap dapat digunakan.');
   const token = authenticated ? localStorage.getItem('meow_token') : null;

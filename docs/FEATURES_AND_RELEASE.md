@@ -134,6 +134,40 @@ Tidak ada pengiriman/verifikasi OTP. Nomor alamat/profil tidak otomatis menjadi
 identitas login akun lama. Migrasi historis `20261117_0013` tetap diperlukan;
 tidak ada downgrade atau penghapusan data untuk menonaktifkan fitur ini.
 
+### Domain www dan non-www pada reverse proxy
+
+Jika Nginx melayani frontend dan `/api/` di kedua domain, production sebaiknya
+mengosongkan `REACT_APP_BACKEND_URL` pada `frontend/.env`. API menjadi `/api`,
+sehingga `https://www.meoweyes.com` memakai `https://www.meoweyes.com/api` dan
+`https://meoweyes.com` memakai `https://meoweyes.com/api`. Frontend juga menyesuaikan
+URL absolut lama jika origin-nya sama atau hanya berbeda awalan `www`, dengan
+protokol dan port yang sama. Domain API terpisah, port backend development, dan
+prefix path eksplisit tetap mengikuti konfigurasi. Pemilihan ini dipakai oleh
+API utama, preview upload pada ImagePicker, dan impor read-only OptiFit.
+
+Backend tetap memerlukan kedua origin untuk validasi login:
+
+```dotenv
+CORS_ORIGINS=https://meoweyes.com,https://www.meoweyes.com
+PUBLIC_FRONTEND_URL=https://meoweyes.com
+```
+
+Untuk Facebook, tambahkan **kedua** callback berikut ke **Redirect URI OAuth Valid**:
+
+```text
+https://meoweyes.com/api/auth/facebook/callback
+https://www.meoweyes.com/api/auth/facebook/callback
+```
+
+Jika API berada pada origin storefront, callback Facebook mengikuti origin awal
+yang sudah diizinkan CORS dan merupakan alias www/non-www dari PUBLIC_FRONTEND_URL.
+Origin awal disimpan dalam state cookie bertanda tangan agar cookie, callback,
+dan halaman hasil login berada pada domain yang konsisten. Jika API memiliki
+domain terpisah, FACEBOOK_REDIRECT_URI eksplisit tetap dipakai. Pasang kode terbaru,
+restart backend dan frontend development PM2; untuk frontend statis lakukan build
+ulang. Nginx perlu melayani `/api/` untuk kedua server_name tanpa mengalihkan
+request API www ke non-www. Tidak ada migrasi database.
+
 ### Login Facebook langsung melalui Meta
 
 Tombol **Masuk dengan Facebook** tersedia pada `/login` dan `/register`. Browser

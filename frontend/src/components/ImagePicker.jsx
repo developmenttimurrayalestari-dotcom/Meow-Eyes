@@ -1,6 +1,7 @@
 import {AdminModalBackdrop} from "./AdminDialog";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { api } from "../lib/api";
+import { backendBaseUrl } from '../lib/backendUrl';
 import { toast } from "sonner";
 import { Upload, Image as ImageIcon, Link as LinkIcon, Loader2 } from "lucide-react";
 
@@ -21,7 +22,7 @@ import { Upload, Image as ImageIcon, Link as LinkIcon, Loader2 } from "lucide-re
  *   • Backend absolute URLs (starting with `/api/`) are prefixed with
  *     REACT_APP_BACKEND_URL when previewed so images render on the storefront too
  */
-const backend = process.env.REACT_APP_BACKEND_URL || "";
+const backend = backendBaseUrl();
 
 // Turn a stored value (may be a relative `/api/uploads-files/...` path or a
 // full external URL) into something the <img> tag can render.
