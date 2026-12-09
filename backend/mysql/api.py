@@ -122,7 +122,13 @@ async def products_dict(session: AsyncSession, products: Iterable[m.Product],
     pricing = await prices_payload(session, ids, private=include_inactive_variants)
     from .product_lenses import options_payload
     options,required=await options_payload(session,products)
+    from .product_display import display_data
+    display = await display_data(session)
     for pid in ids:
+        result[pid]['stock_display'] = {
+            'cards': display['show_stock_on_cards'], 'detail': display['show_stock_on_detail']}
+        result[pid]['available_stock'] = sum(max(0, (v['stock'] or 0) - (v['reserved'] or 0))
+            for v in result[pid]['variants'] if v['is_active'])
         result[pid]["lens_type_prices"] = pricing[pid]
         result[pid]["lens_type_options"] = options[pid]
         result[pid]["lens_type_selection_required"] = required[pid]

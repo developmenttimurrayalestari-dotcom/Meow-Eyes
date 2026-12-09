@@ -1002,6 +1002,28 @@ penerjemahan layanan nyata tetap perlu diuji pada domain/paket yang diizinkan.
 Rujukan: [generator widget](https://gtranslate.io/website-translator-widget) dan
 [ketentuan penggunaan widget dan komersial](https://gtranslate.io/blog/google-translate-website-widget-discontinued).
 
+### Tampilan stok produk — 9 Desember 2026
+
+Menu **Admin > Katalog > Tampilan Produk** (`/admin/product-display`) mengatur
+dua pilihan terpisah: **Tampilkan stok di card produk** dan **Tampilkan stok di
+detail produk**. Keduanya aktif secara default. Nonaktifkan pilihan yang tidak
+ingin ditampilkan, lalu klik **Simpan Pengaturan**. Pelanggan melihat perubahan
+setelah memuat ulang halaman. Informasi Terjual tetap ditampilkan.
+
+Stok pada card adalah jumlah stok tersedia seluruh varian aktif, dikurangi
+stok yang sedang dipesan (`stock - reserved`). Stok pada detail mengikuti varian
+yang dipilih. Pengaturan card berlaku pada beranda, katalog, Flash Sale, dan
+produk terkait. Menyembunyikan stok hanya mengubah label pada halaman pelanggan;
+validasi stok, batas jumlah pembelian, dan inventory admin tetap berfungsi.
+
+API `GET/PUT /api/admin/product-display` memerlukan izin `setting.view` dan
+`setting.update` masing-masing. Penyimpanan memakai versi untuk mencegah perubahan
+admin lain tertimpa. Nilai disimpan pada tabel `settings`, key
+`storefront.product_display`. Respons produk menyediakan `available_stock` dan
+`stock_display.cards/detail`, sehingga tidak memerlukan request konfigurasi
+tambahan untuk setiap card. Deploy backend dan frontend terbaru; **tidak perlu
+migrasi database** untuk perubahan ini.
+
 ### Status varian produk pada katalog
 
 Form tambah/edit produk menampilkan jumlah varian total dan aktif. Setiap varian

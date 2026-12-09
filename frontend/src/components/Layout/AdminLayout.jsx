@@ -13,6 +13,7 @@ const NAV = [
 { to: "/admin/meowsurement", icon: Glasses, label: "Review Meowsurement", testid: "admin-nav-meowsurement", section: "main", perm: "meowsurement.review" },
 { to: "/admin/dashboard", icon: LayoutDashboard, label: "Dashboard", testid: "admin-nav-dashboard", section: "main", perm: null },
 { to: "/admin/products", icon: Package, label: "Produk", testid: "admin-nav-products", section: "catalog", perm: "product.view" },
+{ to: '/admin/product-display', icon: Boxes, label: 'Tampilan Produk', testid: 'admin-nav-product-display', section: 'catalog', perm: 'setting.view' },
 { to: "/admin/import", icon: Upload, label: "Import Produk", testid: "admin-nav-import", section: "catalog", perm: "product.import" },
 { to: "/admin/categories", icon: FolderTree, label: "Kategori", testid: "admin-nav-categories", section: "catalog", perm: "product.view" },
 { to: '/admin/tinting', icon: Layers, label: 'Manage Tinting', testid: 'admin-nav-tinting', section: 'catalog', perm: 'product.view' },

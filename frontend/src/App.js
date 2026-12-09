@@ -43,6 +43,7 @@ import StaticPage from "./pages/StaticPage";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductDisplay from './pages/admin/AdminProductDisplay';
 import AdminMeowsurement from "./pages/admin/AdminMeowsurement";
 import AdminCategories from "./pages/admin/AdminCategories";
 import AdminHomeCategories from './pages/admin/AdminHomeCategories';
@@ -92,6 +93,7 @@ function AppRouter() {
 
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/admin/products" element={<AdminProducts />} />
+        <Route path="/admin/product-display" element={<AdminProductDisplay />} />
         <Route path="/admin/meowsurement" element={<AdminMeowsurement />} />
         <Route path="/admin/categories" element={<AdminCategories />} />
         <Route path="/admin/orders" element={<AdminOrders />} />

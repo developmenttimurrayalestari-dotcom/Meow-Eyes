@@ -4,6 +4,7 @@ import { api, apiError, formatIDR, imageSrc } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import ProductLensTypeChoices,{productLensChoices} from '../components/ProductLensTypeChoices';
 import ProductCard from "../components/ProductCard";
+import { showProductStock, variantAvailableStock } from '../lib/productStock';
 import HtmlContent from "../components/HtmlContent";
 import VirtualTryOn from "../components/VirtualTryOn";
 import ProductMeowsurement from "../components/ProductMeowsurement";
@@ -65,7 +66,7 @@ const ProductDetailPage = () => {
   const normalPrice=selectedLensPrice?.price??p.price;
   const price = selectedLensPrice ? (hasFlash?selectedLensPrice.flash_price:selectedLensPrice.discount_price??normalPrice) : hasFlash ? p.flash_sale_price??data.flash_item.flash_price : p.price_is_from?p.discount_price??p.price:p.discount_price??p.price;
   const hasDiscount = price < normalPrice;
-  const stock = selectedVariant ? Math.max(0, (selectedVariant.stock || 0) - (selectedVariant.reserved || 0)) : 0;
+  const stock = variantAvailableStock(selectedVariant);
   const selectedKind=productLensChoices(p).find(kind=>kind.lens_type_id===optical.lens_type_id);
   const isPackage=p.product_type==='package'&&!selectedKind?.frame_only;
   const opticalEligible=p.product_type==='package'||(['frame','lens'].includes(p.product_type)&&(p.sale_role||'main')==='main');
@@ -221,7 +222,7 @@ const ProductDetailPage = () => {
               <span className="px-3 py-1.5 font-bold" data-testid="qty-display">{qty}</span>
               <button disabled={qty >= stock||adding||opticalBusy||Boolean(purchaseIntent)} onClick={() => setQty(Math.min(stock, qty + 1))} className="px-3 py-1.5 font-bold" data-testid="qty-plus">+</button>
             </div>
-            <p className="text-xs text-meow-gray">{"Stok: "}{stock}</p>
+            {showProductStock(p, 'detail') && <p className="text-xs text-meow-gray" data-testid="pd-stock">Stok: <span className="notranslate" translate="no">{stock.toLocaleString('id-ID')}</span></p>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

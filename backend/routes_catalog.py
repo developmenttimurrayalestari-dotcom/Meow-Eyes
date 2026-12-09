@@ -61,7 +61,7 @@ def _to_card(p: Dict[str, Any]) -> Dict[str, Any]:
               "flash_sale_price", "badges", "rating_avg", "rating_count", "sold_count",
               "brand_id", "segments", "product_type", "category_ids", "is_new_arrival",
               "new_arrival_until", "supports_try_on", "flash_sale_id", "flash_sale_item_id",
-              "flash_sale_available", "flash_sale_ends_at")
+              "flash_sale_available", "flash_sale_ends_at", "available_stock", "stock_display")
     return {field: p.get(field) for field in fields}
 
 

@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Heart, Star } from "lucide-react";
 import { formatIDR, imageSrc } from "../lib/api";
+import { productAvailableStock, showProductStock } from '../lib/productStock';
 
 const Badge = ({ children, className = "" }) => {
   return (
@@ -60,6 +61,7 @@ const ProductCard = ({ product, onWishlist }) => {
           <span className="inline-flex items-center gap-1"><Star className="h-3 w-3 fill-meow-amber text-meow-amber" aria-label={"Rating"} />{product.rating_count ? Number(product.rating_avg || 0).toFixed(1) : "—"} ({product.rating_count || 0})</span>
           <span>{"Terjual "}{product.sold_count || 0}</span>
         </div>
+        {showProductStock(product, 'cards') && <p className="text-xs text-meow-gray" data-testid="product-card-stock">Stok: <span className="notranslate" translate="no">{productAvailableStock(product).toLocaleString('id-ID')}</span></p>}
       </div>
     </Link>);
 

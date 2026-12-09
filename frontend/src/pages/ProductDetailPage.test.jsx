@@ -117,6 +117,22 @@ const choosePrescriptionPhoto = async (file) => {
   await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
 };
 
+test.each([true, false])('detail stock visibility (%s) preserves per-variant quantity limits', async visible => {
+  const fallback = api.get.getMockImplementation();
+  const variants = [{ ...product.variants[0], stock: 10, reserved: 2 }, { ...product.variants[1], stock: 3, reserved: 1 }];
+  api.get.mockImplementation((url, config) => url === '/products/frame'
+    ? Promise.resolve({ data: { product: { ...product, variants, stock_display: { cards: !visible, detail: visible } }, related: [] } })
+    : fallback(url, config));
+  await mount();
+  expect(host.querySelector('[data-testid=pd-stock]')?.textContent ?? null).toBe(visible ? 'Stok: 8' : null);
+  await click(host.querySelector('[data-testid=variant-BLACK]'));
+  expect(host.querySelector('[data-testid=pd-stock]')?.textContent ?? null).toBe(visible ? 'Stok: 2' : null);
+  await click(host.querySelector('[data-testid=qty-plus]'));
+  expect(host.querySelector('[data-testid=qty-display]').textContent).toBe('2');
+  expect(host.querySelector('[data-testid=qty-plus]').disabled).toBe(true);
+  expect(host.querySelector('[data-testid=add-to-cart-btn]').disabled).toBe(false);
+});
+
 
 test("prescription photo replaces manual fields and its private upload is linked to the cart", async () => {
   URL.createObjectURL = jest.fn(() => "blob:prescription-preview");
