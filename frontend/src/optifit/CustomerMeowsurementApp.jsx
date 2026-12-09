@@ -1,4 +1,4 @@
-import { TranslationButtons } from '../components/ConveyThisTranslation';
+import { TranslationButtons } from '../components/PageTranslation';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, FileClock, Glasses, LockKeyhole, Moon, RefreshCw, ShieldCheck, Sun, UserRound } from 'lucide-react';

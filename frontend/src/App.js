@@ -1,4 +1,4 @@
-import { ConveyThisBoundary } from './components/ConveyThisTranslation';
+import { TranslationBoundary } from './components/PageTranslation';
 import React from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -171,11 +171,11 @@ function App() {
   return (
     <div className="App">
       <BrowserRouter>
-        <ConveyThisBoundary><AuthProvider>
+        <TranslationBoundary><AuthProvider>
           <Toaster position="top-center" richColors closeButton />
           <AppRouter />
           <FloatingWhatsApp />
-        </AuthProvider></ConveyThisBoundary>
+        </AuthProvider></TranslationBoundary>
       </BrowserRouter>
     </div>);
 

@@ -8,7 +8,7 @@ jest.mock('../lib/api',()=>({api:{get:jest.fn()}}));
 jest.mock('../contexts/AuthContext',()=>({useAuth:()=>({user:null,cartCount:2,logout:jest.fn()})}));
 jest.mock('./PromoPopup',()=>()=>null);
 jest.mock('./Layout/FooterPages',()=>()=>null);
-jest.mock('./ConveyThisTranslation',()=>({TranslationButtons:()=>null}));
+jest.mock('./PageTranslation',()=>({TranslationButtons:()=>null}));
 let root,host;
 const item={id:'custom-menu',label:'Panduan',url:'/pages/panduan',icon:'article',location:'header',sort_order:1,is_active:true,new_tab:false};
 const click=async node=>act(async()=>node.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));

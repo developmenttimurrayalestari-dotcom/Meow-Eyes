@@ -4,7 +4,7 @@ import { prepareOffline } from './offline';
 import { serverWorkspace } from './storage/serverWorkspace';
 import { setWorkspace } from './storage/workspace';
 import { clearReportResources } from './reports';
-import { StandaloneTranslation } from '../components/ConveyThisTranslation';
+import { StandaloneTranslation } from '../components/PageTranslation';
 
 class PrivateErrorBoundary extends React.Component {
   state = { failed: false };

@@ -954,77 +954,53 @@ berhasil. Build masih menampilkan warning dependensi MediaPipe yang sudah ada
 (ekspresi dependency dinamis dan source map vendor tidak tersedia).
 
 
-### Translate halaman customer dengan ConveyThis
+### Translate halaman customer dengan GTranslate
 
-Fitur multilanguage internal sebelumnya sudah dilepas: tidak ada lagi menu
-Bahasa & Terjemahan di admin, endpoint localization, kamus UI, cache penerjemah
-internal, maupun pemanggilan Google Cloud Translation. Halaman sumber tetap
-Bahasa Indonesia. Penerjemahan customer memakai widget JavaScript ConveyThis.
+ConveyThis telah diganti dengan widget JavaScript GTranslate. Tidak ada menu
+multilanguage internal, layanan Google Cloud Translation, atau API terjemahan di
+backend. Halaman sumber tetap Bahasa Indonesia, dengan pilihan English dan Bahasa
+Indonesia melalui tombol Translate yang tetap menempel di kiri tengah layar.
+Panel memakai dropdown native GTranslate di dalam dock yang sama; tidak ada
+widget floating kedua yang menutupi navigasi mobile.
 
-Kontrol bahasa memakai tab **Translate** yang menempel di kiri tengah layar.
-Pilihan bahasa ConveyThis hanya terlihat saat tab dibuka; tidak ada lagi widget
-mengambang di atas menu bawah mobile. Panel menggunakan kontrol native/branding
-ConveyThis yang sama, dipindahkan ke container lokal, sehingga penggantian bahasa
-tetap mengikuti SDK. Panel ditutup saat event pergantian bahasa berhasil diterima,
-melalui X/Escape/klik luar, atau ketika berpindah halaman. UI ini berlaku untuk
-halaman pelanggan, login, Meowsurement, dan Virtual Try-On; admin tetap dikecualikan.
-Tombol header lama tidak dimunculkan ulang. Tanpa key/widget valid, tab tidak
-ditampilkan; saat layanan belum siap, halaman sumber tetap dapat digunakan.
+Pada `frontend/.env`, integrasi aktif secara default dan dapat dimatikan:
 
-#### Aktivasi
+```dotenv
+REACT_APP_GTRANSLATE_ENABLED=true
+```
 
-1. Buat akun ConveyThis dan tambahkan domain website. Pilih integrasi
-   **Other (JavaScript)**, bahasa sumber **Indonesian (`id`)**, dan bahasa tujuan
-   **English (`en`)**. Gunakan struktur URL **Default** untuk penerjemahan pada
-   halaman yang sama. Domain yang didaftarkan harus sesuai domain akses.
-2. Salin **public API key** dari bagian Install. Pada kode embed key berada
-   sesudah `api_key=`. Isi di **frontend/.env**, bukan backend:
+Key `REACT_APP_CONVEYTHIS_API_KEY` tidak digunakan lagi. Pasang frontend terbaru
+lalu rebuild frontend statis atau restart development server PM2. Tidak perlu
+migrasi database atau mengganti konfigurasi backend. Script eksternal yang dipakai:
 
-   ```dotenv
-   REACT_APP_CONVEYTHIS_API_KEY=public_key_dari_conveythis
-   ```
+- `https://cdn.gtranslate.net/widgets/latest/dropdown.js`
+- `https://cdn.gtranslate.net/widgets/latest/lib.min.js`
 
-   Key ini adalah identitas widget publik, berbeda dari secret backend atau
-   Client ID login Google. Jangan menempel seluruh tag script ke variabel env.
-3. Di dashboard ConveyThis, gunakan teks bahasa penuh/native agar pilihan
-   Indonesia dan English dikenali. Jika ingin menempatkan widget/branding
-   bawaan di lokasi yang disediakan aplikasi, pilih **Position type: Custom**
-   dan ID **meow-conveythis-widget** (tanpa tanda `#`). Branding vendor tetap
-   mengikuti pengaturan serta paket ConveyThis.
-4. Dari folder frontend, jalankan `npm run build`, lalu deploy hasil build.
-   Untuk development `npm start`, hentikan dan jalankan kembali setelah mengubah
-   env. Variabel `REACT_APP_*` dibaca saat build/start, bukan saat halaman dibuka.
-5. Uji English lalu Bahasa Indonesia pada katalog, detail produk, checkout,
-   login, dan Virtual Try-On. Tombol aktif mengikuti event pergantian bahasa
-   dari widget, bukan sekadar keberhasilan mengunduh script. Pengujian langsung
-   membutuhkan key dan domain yang diterima ConveyThis.
+Engine dipreload agar pilihan bahasa tidak berpacu dengan pemuatan library.
+Panel menampilkan loading/error dan menunggu status selesai dari engine sebelum
+menutup setelah pilihan pengguna. Pilihan bahasa/persistensinya dikelola provider;
+engine memiliki observer untuk konten yang ditambahkan selama navigasi React.
+Jika script diblokir atau layanan menolak permintaan, halaman sumber tetap bisa
+dipakai dan panel menawarkan muat ulang halaman. Pemilihan bahasa tidak memanggil
+ulang API cart/checkout atau mengubah angka transaksi backend.
 
-Rujukan vendor: [pemasangan JavaScript](https://www.conveythis.com/help/javascript-integration),
-[posisi widget](https://www.conveythis.com/help/change-position),
-dan [konfigurasi localhost](https://developers.conveythis.com/getting-started/localhost).
-Untuk batas kata, bahasa, domain, dan page views, ikuti paket yang ditampilkan
-pada dashboard ConveyThis; aplikasi tidak menyertakan kuota layanan tersendiri.
+SDK tidak dimuat di admin, termasuk variasi kapitalisasi path. Perpindahan antara
+customer dan admin memakai dokumen baru agar observer penerjemah tidak mengikuti
+DOM admin. Input, textarea, select, elemen `translate="no"`, serta blok yang diberi
+`data-translation-private` dikecualikan dengan class `notranslate`. Penanda lama
+`data-conveythis-private` tetap dikenali untuk menjaga pengecualian data pribadi,
+resep, harga dan kode produk yang sudah ada. Penanda tersebut bukan integrasi
+ConveyThis yang masih berjalan. Meowsurement standalone memakai dock yang sama.
 
-#### Perilaku dan deployment
+Integrasi widget tidak menjamin kuota gratis atau kelayakan penggunaan komersial.
+Ikuti ketentuan/paket GTranslate untuk domain toko. GTranslate menyatakan widget
+free unlimited untuk penggunaan nonkomersial yang memenuhi syarat; Meow Eyes
+adalah toko komersial. Tidak ada akun atau langganan berbayar yang dibuat oleh
+perubahan kode ini. Pengujian lokal memeriksa adapter dan kontrol UI; respons
+penerjemahan layanan nyata tetap perlu diuji pada domain/paket yang diizinkan.
 
-SDK dimuat sekali pada halaman customer. Nilai input/select/textarea serta
-blok data customer, resep, harga, dan kode produk yang ditandai
-`conveythis-no-translate` dipertahankan sebagai nilai asli. Tambahkan
-`data-conveythis-private` pada blok data pribadi baru. Konten publik yang
-memenuhi aturan penerjemahan diproses oleh layanan eksternal ConveyThis.
-Gunakan exclusion tambahan di dashboard vendor jika menambah area privat.
-
-SDK tidak dimuat ketika membuka admin. Perpindahan antara customer dan admin
-menggunakan dokumen baru agar observer widget customer tidak berjalan pada DOM
-admin. Penggantian bahasa tidak memanggil ulang API cart/checkout dan tidak
-mengubah harga atau data transaksi di backend.
-
-Release penggantian ini memerlukan deploy frontend serta restart backend untuk
-melepas route localization yang lama. Setelah itu, perubahan public key
-ConveyThis cukup diikuti build/deploy frontend. Tidak ada migrasi schema baru.
-Key kosong membuat tombol English belum aktif; tidak ada fallback ke Google
-Cloud Translation. Data setting/cache lama dengan prefix `i18n.*`, jika pernah
-tersimpan, tidak digunakan aplikasi ini.
+Rujukan: [generator widget](https://gtranslate.io/website-translator-widget) dan
+[ketentuan penggunaan widget dan komersial](https://gtranslate.io/blog/google-translate-website-widget-discontinued).
 
 ### Status varian produk pada katalog
 
@@ -1308,17 +1284,16 @@ yang menghitung dimensi widget saat inisialisasi. Panel memiliki scroll sendiri
 pada layar pendek. Di VTO mobile, lapisan dock berada di atas canvas kamera;
 tombol Bahasa pada toolbar membuka dock yang sama.
 
-SDK tetap dimuat sekali. Wrapper native `#conveythis-wrapper` dipindahkan ke
-`#meow-conveythis-widget` di panel, termasuk bila SDK membangun ulang widget.
-CSS lokal menonaktifkan posisi floating lamanya, tidak menghapus kontrol atau
-branding. Embed native yang sudah terpasang dapat dikenali tanpa menambah SDK
-kedua setelah kontrol bahasanya tersedia. Klik bahasa tetap diproses SDK dan
-status aktif menunggu event `conveythis-language-changed`.
+Widget GTranslate dimuat sekali dan membangun dropdown native `.gt_selector`
+langsung di `#meow-gtranslate-widget` pada panel. Posisi widget dibuat inline;
+tidak ada kontrol floating kedua. Pilihan bahasa diproses engine provider dan
+panel menunggu konfirmasi selesai/error sebelum ditutup. Implementasi provider
+dan konfigurasi dijelaskan pada bagian **Translate halaman customer dengan GTranslate**.
 
-Header tidak lagi menyediakan bar bahasa kosong. Tidak perlu mengubah key,
-setting backend, atau database. Build/deploy frontend untuk menerapkan perubahan.
-Pengujian otomatis memakai fixture widget native; uji terjemahan langsung tetap
-memerlukan domain/key ConveyThis yang aktif.
+Header tidak lagi menyediakan bar bahasa kosong. Tidak perlu mengubah setting
+backend atau database. Build/deploy frontend untuk menerapkan perubahan.
+Pengujian otomatis memakai fixture engine dan dropdown native provider;
+uji terjemahan langsung tetap perlu dilakukan pada domain yang diizinkan provider.
 
 ### Layanan tinting per item checkout — 27 November 2026
 
@@ -1455,7 +1430,7 @@ tersimpan. Daftar item checkout lain tetap dipertahankan ketika kembali dari
 proses edit. Penggantian lensa bundle lama melepas komponen lensa lama agar
 biayanya tidak dihitung dua kali. Perubahan pilihan/jenis/indeks/nama/harga
 memerlukan quote ongkir baru. Resep yang dibaca pada ringkasan dikecualikan dari
-ConveyThis agar data resep privat tidak ikut diterjemahkan.
+widget penerjemah agar data resep privat tidak ikut diterjemahkan.
 
 Penerapan membutuhkan backend dan build frontend terbaru. **Tidak ada migrasi
 database tambahan pada pembaruan ini**; migrasi tinting `20261127_0017` dari
