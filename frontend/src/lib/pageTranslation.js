@@ -1,5 +1,6 @@
-// GTranslate's public widget/engine own translation and language persistence.
-const WIDGET_ID='meow-gtranslate-script',ENGINE_ID='meow-gtranslate-engine';
+// Use GTranslate's engine directly. Its dropdown loader registers load_tlib as
+// a focus/pointer listener, then mistakenly calls the DOM event as a callback.
+const WIDGET_ID='meow-gtranslate-script',LANGUAGE_KEY='__GT_TRANSLATE_LANGS';
 const listeners=new Set();
 let state={language:'id',phase:'idle',configured:false,message:''};
 let observer,poll,deadline,started=false,pending='';
@@ -19,7 +20,8 @@ export function protectTranslationInputs(){
 }
 
 function fail(message='Penerjemah belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'){
-  clearTimeout(deadline);pending='';update({phase:'error',message});
+  clearTimeout(deadline);pending='';if(selector())selector().value='id|'+state.language;
+  update({phase:'error',message});
 }
 
 function confirm(language){
@@ -55,10 +57,17 @@ function nativeChoice(event){
   if(isAdminPath(window.location.pathname)||event.target!==selector())return;
   const language=event.target.value.split('|')[1];
   if(!allowed(language)||!engine()?.libReady)return;
-  // The native control invokes doGTranslate on change. Watch the engine's
-  // actual completion/error flags, not just the selected option or cookie.
-  begin(language);
-  setTimeout(check,0);
+  requestPageLanguage(language);
+}
+
+function preferredLanguage(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(LANGUAGE_KEY));
+    if(saved?.srcLang==='id'&&allowed(saved?.tgtLang))return saved.tgtLang;
+    // Do not let an old widget restore an unsupported language on engine load.
+    if(saved)localStorage.removeItem(LANGUAGE_KEY);
+  }catch{/* Storage may be unavailable; the engine also tolerates this. */}
+  return 'id';
 }
 
 export function connectTranslationDock(){
@@ -73,35 +82,35 @@ export function startPageTranslation({enabled=process.env.REACT_APP_GTRANSLATE_E
   connectTranslationDock();
   if(started)return true;
   // Wait until React has committed the widget's persistent host.
-  if(!document.getElementById('meow-gtranslate-widget'))return false;
+  const host=document.getElementById('meow-gtranslate-widget');if(!host)return false;
   started=true;update({configured:true,phase:'loading',message:''});
-  window.gtranslateSettings={default_language:'id',languages:['id','en'],url_structure:'none',
-    wrapper_selector:'#meow-gtranslate-widget',native_language_names:true,detect_browser_language:false,
-    horizontal_position:'inline',select_language_label:'Pilih bahasa'};
-  document.addEventListener('change',nativeChoice,true);
+  const control=document.createElement('select');control.className='gt_selector notranslate';
+  control.setAttribute('aria-label','Pilih bahasa');control.setAttribute('translate','no');control.disabled=true;
+  for(const [language,label] of [['id','Bahasa Indonesia'],['en','English']]){
+    const option=document.createElement('option');option.value='id|'+language;option.textContent=label;control.appendChild(option);
+  }
+  control.value='id|'+preferredLanguage();host.appendChild(control);
+  // Bubble after the dock's capture listener records the user's selection.
+  // Restoring Indonesian can complete synchronously in the engine.
+  document.addEventListener('change',nativeChoice);
   const script=document.createElement('script');script.id=WIDGET_ID;
-  script.src='https://cdn.gtranslate.net/widgets/latest/dropdown.js';script.async=true;
+  script.src='https://cdn.gtranslate.net/widgets/latest/lib.min.js';script.async=true;
   script.onerror=()=>fail();
-  script.onload=()=>{
-    const control=selector();if(control)control.disabled=true;
-    // Preload the engine instead of waiting for hover/focus. This avoids the
-    // widget's load_tlib race when a customer chooses a language immediately.
-    if(!window.gt_translate_script){
-      const library=document.createElement('script');library.id=ENGINE_ID;
-      library.src='https://cdn.gtranslate.net/widgets/latest/lib.min.js';library.async=true;
-      library.onerror=()=>fail();window.gt_translate_script=library;document.body.appendChild(library);
-    }else window.gt_translate_script.addEventListener('error',()=>fail(),{once:true});
-    check();
-  };
+  script.onload=check;
   deadline=setTimeout(()=>fail(),30000);poll=setInterval(check,250);
   document.head.appendChild(script);return true;
 }
 
 export function requestPageLanguage(language){
-  if(!allowed(language)||isAdminPath(window.location.pathname)||!engine()?.libReady||!selector()||typeof window.doGTranslate!=='function')return false;
+  const translator=engine();
+  if(!allowed(language)||isAdminPath(window.location.pathname)||!translator?.libReady||!selector()||typeof translator.translate!=='function')return false;
   if(language===state.language&&state.phase==='ready')return true;
   begin(language);
-  try{window.doGTranslate('id|'+language);selector().value='id|'+language;check();return true;}
+  try{
+    selector().value='id|'+language;
+    if(translator.translate('id',language)===false){fail('Terjemahan belum berhasil. Silakan pilih bahasa kembali.');return false;}
+    check();return true;
+  }
   catch{fail('Terjemahan belum berhasil. Silakan pilih bahasa kembali.');return false;}
 }
 
@@ -109,9 +118,8 @@ export function requestPageLanguage(language){
 // because a third-party translation observer cannot be safely unloaded.
 export function resetPageTranslation(){
   observer?.disconnect();observer=null;clearInterval(poll);clearTimeout(deadline);
-  document.removeEventListener('change',nativeChoice,true);
-  document.getElementById(WIDGET_ID)?.remove();document.getElementById(ENGINE_ID)?.remove();
-  window.gt_translate_script=undefined;window.gtranslateSettings=undefined;window.__GT=undefined;window.doGTranslate=undefined;
+  document.removeEventListener('change',nativeChoice);
+  document.getElementById(WIDGET_ID)?.remove();selector()?.remove();window.__GT=undefined;
   started=false;pending='';document.documentElement.lang='id';
   update({language:'id',phase:'idle',configured:false,message:''});
 }

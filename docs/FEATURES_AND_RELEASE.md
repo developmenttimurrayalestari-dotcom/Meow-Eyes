@@ -960,7 +960,7 @@ ConveyThis telah diganti dengan widget JavaScript GTranslate. Tidak ada menu
 multilanguage internal, layanan Google Cloud Translation, atau API terjemahan di
 backend. Halaman sumber tetap Bahasa Indonesia, dengan pilihan English dan Bahasa
 Indonesia melalui tombol Translate yang tetap menempel di kiri tengah layar.
-Panel memakai dropdown native GTranslate di dalam dock yang sama; tidak ada
+Panel memakai pilihan bahasa milik aplikasi di dalam dock yang sama; tidak ada
 widget floating kedua yang menutupi navigasi mobile.
 
 Pada `frontend/.env`, integrasi aktif secara default dan dapat dimatikan:
@@ -973,10 +973,16 @@ Key `REACT_APP_CONVEYTHIS_API_KEY` tidak digunakan lagi. Pasang frontend terbaru
 lalu rebuild frontend statis atau restart development server PM2. Tidak perlu
 migrasi database atau mengganti konfigurasi backend. Script eksternal yang dipakai:
 
-- `https://cdn.gtranslate.net/widgets/latest/dropdown.js`
 - `https://cdn.gtranslate.net/widgets/latest/lib.min.js`
 
-Engine dipreload agar pilihan bahasa tidak berpacu dengan pemuatan library.
+Engine dimuat sekali; kontrol pilihan bahasa baru aktif ketika engine siap.
+Pemilihan bahasa memanggil `__GT.translator.translate('id', language)` dan
+menangani kegagalan/pengembalian `false` di panel. `dropdown.js` tidak digunakan:
+loader widget tersebut memperlakukan event `pointerenter`/`focusin` sebagai
+callback fungsi, sehingga menghasilkan `callback is not a function` dan overlay
+`Script error` pada development server. Perbaikan tidak menonaktifkan overlay
+error aplikasi secara global. Script CDN tidak diberi `crossorigin="anonymous"`
+karena endpoint tersebut tidak mengirim header CORS.
 Panel menampilkan loading/error dan menunggu status selesai dari engine sebelum
 menutup setelah pilihan pengguna. Pilihan bahasa/persistensinya dikelola provider;
 engine memiliki observer untuk konten yang ditambahkan selama navigasi React.
@@ -1301,20 +1307,19 @@ UI bahasa sekarang dikelola oleh tab Translate di kiri tengah layar.
 `TranslationDock` menempatkan tab 40 px di kiri tengah viewport. Panel bahasa
 berada di sebelah kanannya dan menyesuaikan lebar layar, tanpa menggeser konten.
 Saat tertutup, panel disembunyikan secara visual dan dibuat `inert`/`aria-hidden`
-agar tidak menangkap sentuhan atau fokus. Ukurannya tetap tersedia bagi SDK
-yang menghitung dimensi widget saat inisialisasi. Panel memiliki scroll sendiri
+agar tidak menangkap sentuhan atau fokus. Panel memiliki scroll sendiri
 pada layar pendek. Di VTO mobile, lapisan dock berada di atas canvas kamera;
 tombol Bahasa pada toolbar membuka dock yang sama.
 
-Widget GTranslate dimuat sekali dan membangun dropdown native `.gt_selector`
-langsung di `#meow-gtranslate-widget` pada panel. Posisi widget dibuat inline;
+Engine GTranslate dimuat sekali. Aplikasi membangun dropdown native `.gt_selector`
+di `#meow-gtranslate-widget` pada panel. Posisi kontrol dibuat inline;
 tidak ada kontrol floating kedua. Pilihan bahasa diproses engine provider dan
 panel menunggu konfirmasi selesai/error sebelum ditutup. Implementasi provider
 dan konfigurasi dijelaskan pada bagian **Translate halaman customer dengan GTranslate**.
 
 Header tidak lagi menyediakan bar bahasa kosong. Tidak perlu mengubah setting
 backend atau database. Build/deploy frontend untuk menerapkan perubahan.
-Pengujian otomatis memakai fixture engine dan dropdown native provider;
+Pengujian otomatis memeriksa kontrol bahasa, event fokus/hover, dan fixture engine;
 uji terjemahan langsung tetap perlu dilakukan pada domain yang diizinkan provider.
 
 ### Layanan tinting per item checkout — 27 November 2026
